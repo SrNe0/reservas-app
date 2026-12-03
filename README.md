@@ -108,6 +108,8 @@ Para registrarse envío email, contraseña (de 8 a 72 caracteres) y nombre; la c
 
 Para iniciar sesión envío email y contraseña a `POST /auth/login` y recibo `{"accessToken": "...", "tipo": "Bearer", "expiraEn": 900}`. El access token es un JWT firmado con HS256 que dura 15 minutos (`JWT_EXPIRACION_MINUTOS`) y lleva el id del usuario y su rol. Se envía en la cabecera `Authorization: Bearer <token>`; en Swagger se pega con el botón «Authorize». Si el email no existe o la contraseña es incorrecta, la respuesta es la misma (401 «Credenciales incorrectas»), y en ambos casos se ejecuta BCrypt para que el tiempo de respuesta tampoco delate qué cuentas existen. Por ahora los endpoints existentes siguen abiertos: el token se valida y se identifica al usuario, pero exigirlo por rol llega en el siguiente paso de la etapa.
 
+Limito las peticiones por dirección IP: 10 por minuto entre login y registro (`LIMITE_CREDENCIALES_POR_MINUTO`) y 120 por minuto para el resto de la API (`LIMITE_GENERAL_POR_MINUTO`); el health check queda fuera. Al superar el límite la respuesta es 429 con la cabecera `Retry-After` en segundos.
+
 Los errores se devuelven en formato Problem Details (RFC 9457) con `Content-Type: application/problem+json`:
 
 ```json
@@ -140,6 +142,7 @@ El mismo comando corre en GitHub Actions en cada pull request y en cada push a `
 - **Claves foráneas compuestas:** una reserva referencia `(servicio_id, negocio_id)` y `(recurso_id, negocio_id)`, de modo que la base de datos impide mezclar datos de negocios distintos.
 - **Cero dobles reservas:** una restricción de exclusión de PostgreSQL (`EXCLUDE USING gist` sobre el recurso y el rango `[inicio, fin)` de las reservas confirmadas) impide que dos reservas del mismo recurso se solapen, incluso si llegan a la vez o si el código tiene un fallo. Además bloqueo la fila del recurso al reservar para que las peticiones concurrentes hagan cola: solo con la restricción, una ráfaga sobre el mismo turno provocaba deadlocks que agotaban el pool de conexiones. Lo verifico con una prueba de 50 hilos sobre el mismo turno. Las mediciones, las alternativas y las limitaciones están en [docs/concurrencia.md](docs/concurrencia.md).
 - **JWT con HS256 y sin estado:** firmo los tokens con una clave simétrica que viene de una variable de entorno (la API no arranca si tiene menos de 32 bytes), porque una sola API firma y verifica; con varios servicios verificando usaría RS256. El precio de no guardar nada en el servidor es que un access token no se puede revocar antes de caducar, por eso dura poco.
+- **Rate limiting con token bucket en memoria:** elegí token bucket porque tolera una ráfaga corta sin permitir un ritmo sostenido por encima del límite, algo que una ventana fija no garantiza en sus bordes. Tiene límites conocidos: los contadores son de cada instancia y se pierden al reiniciar, un ataque repartido entre muchas IP no lo frena, y detrás de un proxy habrá que configurar qué cabecera de IP es de fiar.
 - **Organización por funcionalidad:** el código está en paquetes `negocio/`, `servicio/` y `recurso/`, no separado por capas técnicas.
 - **DTO como `record`:** los objetos de entrada y salida son inmutables y las entidades JPA quedan fuera de la API.
 

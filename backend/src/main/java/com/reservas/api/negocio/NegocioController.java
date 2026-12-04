@@ -53,14 +53,16 @@ public class NegocioController {
 
     @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
     @PutMapping("/{id}")
-    public NegocioResponse actualizar(@PathVariable Long id, @Valid @RequestBody NegocioRequest datos) {
-        return servicio.actualizar(id, datos);
+    public NegocioResponse actualizar(@PathVariable Long id, @Valid @RequestBody NegocioRequest datos,
+                                      @AuthenticationPrincipal DatosDelToken quien) {
+        return servicio.actualizar(id, datos, quien);
     }
 
     @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
-        servicio.eliminar(id);
+    public ResponseEntity<Void> eliminar(@PathVariable Long id,
+                                         @AuthenticationPrincipal DatosDelToken quien) {
+        servicio.eliminar(id, quien);
         return ResponseEntity.noContent().build();
     }
 

@@ -1,5 +1,7 @@
 package com.reservas.api.horario;
 
+import com.reservas.api.auth.DatosDelToken;
+import com.reservas.api.negocio.AccesoANegocios;
 import com.reservas.api.negocio.NegocioRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -13,15 +15,17 @@ public class HorarioService {
 
     private final HorarioRepository repositorio;
     private final NegocioRepository negocios;
+    private final AccesoANegocios acceso;
 
-    public HorarioService(HorarioRepository repositorio, NegocioRepository negocios) {
+    public HorarioService(HorarioRepository repositorio, NegocioRepository negocios, AccesoANegocios acceso) {
         this.repositorio = repositorio;
         this.negocios = negocios;
+        this.acceso = acceso;
     }
 
     @Transactional
-    public HorarioResponse crear(Long negocioId, HorarioRequest datos) {
-        verificarNegocio(negocioId);
+    public HorarioResponse crear(Long negocioId, HorarioRequest datos, DatosDelToken quien) {
+        acceso.exigirGestion(negocioId, quien);
         validarRangoDeHoras(datos);
         verificarSolape(negocioId, datos, null);
         Horario horario = new Horario(negocioId, datos.diaSemana(), datos.horaApertura(), datos.horaCierre());
@@ -40,7 +44,8 @@ public class HorarioService {
     }
 
     @Transactional
-    public HorarioResponse actualizar(Long negocioId, Long id, HorarioRequest datos) {
+    public HorarioResponse actualizar(Long negocioId, Long id, HorarioRequest datos, DatosDelToken quien) {
+        acceso.exigirGestion(negocioId, quien);
         Horario horario = buscar(negocioId, id);
         validarRangoDeHoras(datos);
         verificarSolape(negocioId, datos, id);
@@ -49,7 +54,8 @@ public class HorarioService {
     }
 
     @Transactional
-    public void eliminar(Long negocioId, Long id) {
+    public void eliminar(Long negocioId, Long id, DatosDelToken quien) {
+        acceso.exigirGestion(negocioId, quien);
         Horario horario = buscar(negocioId, id);
         repositorio.delete(horario);
     }

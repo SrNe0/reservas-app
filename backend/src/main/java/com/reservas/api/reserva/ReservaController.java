@@ -70,8 +70,9 @@ public class ReservaController {
     @GetMapping
     @Operation(summary = "Lista las reservas del negocio ordenadas por inicio; opcionalmente de un recurso")
     public List<ReservaResponse> listar(@PathVariable Long negocioId,
-                                        @RequestParam(required = false) Long recursoId) {
-        return servicio.listar(negocioId, recursoId);
+                                        @RequestParam(required = false) Long recursoId,
+                                        @AuthenticationPrincipal DatosDelToken quien) {
+        return servicio.listar(negocioId, recursoId, quien);
     }
 
     @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)

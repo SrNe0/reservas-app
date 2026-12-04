@@ -1,5 +1,6 @@
 package com.reservas.api.negocio;
 
+import com.reservas.api.auth.DatosDelToken;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -44,6 +45,11 @@ public class Negocio {
         this.descripcion = descripcion;
         this.zonaHoraria = zonaHoraria;
         this.propietarioId = propietarioId;
+    }
+
+    /** El propietario gestiona su negocio; un ADMIN, cualquiera. */
+    public boolean loGestiona(DatosDelToken quien) {
+        return quien.esAdmin() || propietarioId.equals(quien.usuarioId());
     }
 
     public void actualizar(String nombre, String descripcion, String zonaHoraria) {

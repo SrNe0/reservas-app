@@ -3,6 +3,7 @@ package com.reservas.api.reserva;
 import com.reservas.api.auth.DatosDelToken;
 import com.reservas.api.disponibilidad.DisponibilidadService;
 import com.reservas.api.disponibilidad.Tramo;
+import com.reservas.api.negocio.AccesoANegocios;
 import com.reservas.api.negocio.Negocio;
 import com.reservas.api.negocio.NegocioRepository;
 import com.reservas.api.recurso.Recurso;
@@ -36,16 +37,18 @@ public class ReservaService {
     private final RecursoRepository recursos;
     private final ServicioRepository servicios;
     private final DisponibilidadService disponibilidad;
+    private final AccesoANegocios acceso;
     private final Clock reloj;
 
     public ReservaService(ReservaRepository repositorio, NegocioRepository negocios,
                           RecursoRepository recursos, ServicioRepository servicios,
-                          DisponibilidadService disponibilidad, Clock reloj) {
+                          DisponibilidadService disponibilidad, AccesoANegocios acceso, Clock reloj) {
         this.repositorio = repositorio;
         this.negocios = negocios;
         this.recursos = recursos;
         this.servicios = servicios;
         this.disponibilidad = disponibilidad;
+        this.acceso = acceso;
         this.reloj = reloj;
     }
 
@@ -80,10 +83,8 @@ public class ReservaService {
     }
 
     @Transactional(readOnly = true)
-    public List<ReservaResponse> listar(Long negocioId, Long recursoId) {
-        if (!negocios.existsById(negocioId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe el negocio " + negocioId);
-        }
+    public List<ReservaResponse> listar(Long negocioId, Long recursoId, DatosDelToken quien) {
+        acceso.exigirGestion(negocioId, quien);
         List<Reserva> reservas = recursoId == null
                 ? repositorio.findByNegocioIdOrderByInicio(negocioId)
                 : repositorio.findByNegocioIdAndRecursoIdOrderByInicio(negocioId, recursoId);

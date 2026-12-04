@@ -1,5 +1,7 @@
 package com.reservas.api.recurso;
 
+import com.reservas.api.auth.DatosDelToken;
+import com.reservas.api.negocio.AccesoANegocios;
 import com.reservas.api.negocio.NegocioRepository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -14,15 +16,17 @@ public class RecursoService {
 
     private final RecursoRepository repositorio;
     private final NegocioRepository negocios;
+    private final AccesoANegocios acceso;
 
-    public RecursoService(RecursoRepository repositorio, NegocioRepository negocios) {
+    public RecursoService(RecursoRepository repositorio, NegocioRepository negocios, AccesoANegocios acceso) {
         this.repositorio = repositorio;
         this.negocios = negocios;
+        this.acceso = acceso;
     }
 
     @Transactional
-    public RecursoResponse crear(Long negocioId, RecursoRequest datos) {
-        verificarNegocio(negocioId);
+    public RecursoResponse crear(Long negocioId, RecursoRequest datos, DatosDelToken quien) {
+        acceso.exigirGestion(negocioId, quien);
         Recurso recurso = new Recurso(negocioId, datos.nombre(), estaActivo(datos));
         return RecursoResponse.de(repositorio.save(recurso));
     }
@@ -39,14 +43,16 @@ public class RecursoService {
     }
 
     @Transactional
-    public RecursoResponse actualizar(Long negocioId, Long id, RecursoActualizarRequest datos) {
+    public RecursoResponse actualizar(Long negocioId, Long id, RecursoActualizarRequest datos, DatosDelToken quien) {
+        acceso.exigirGestion(negocioId, quien);
         Recurso recurso = buscar(negocioId, id);
         recurso.actualizar(datos.nombre(), datos.activo());
         return RecursoResponse.de(recurso);
     }
 
     @Transactional
-    public void eliminar(Long negocioId, Long id) {
+    public void eliminar(Long negocioId, Long id, DatosDelToken quien) {
+        acceso.exigirGestion(negocioId, quien);
         Recurso recurso = buscar(negocioId, id);
         try {
             repositorio.delete(recurso);

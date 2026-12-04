@@ -94,7 +94,7 @@ La documentación interactiva está en Swagger UI: http://localhost:8080/swagger
 | Reservas | `/negocios/{negocioId}/reservas`, `/negocios/{negocioId}/reservas/{id}` (`POST`, `GET`; el listado admite `?recursoId=`) |
 | Cancelar y reprogramar | `POST /negocios/{negocioId}/reservas/{id}/cancelar` y `.../reprogramar` |
 | Registro de usuarios | `POST /auth/registro` |
-| Inicio de sesión | `POST /auth/login` |
+| Inicio de sesión, renovación y cierre | `POST /auth/login`, `/auth/refresh`, `/auth/logout` |
 
 Cada una admite crear (`POST`, responde 201 con `Location`), listar y obtener (`GET`), actualizar (`PUT`) y eliminar (`DELETE`, responde 204). Los errores usan 400 si los datos no son válidos, 404 si no existe y 409 si no se puede borrar porque tiene reservas asociadas o, en los horarios, si el turno se solapa con otro del mismo día.
 
@@ -106,7 +106,9 @@ Se puede cancelar o reprogramar una reserva hasta 2 horas antes de que empiece (
 
 Para registrarse envío email, contraseña (de 8 a 72 caracteres) y nombre; la cuenta es de CLIENTE salvo que pida `"tipoDeCuenta": "NEGOCIO"`, y no se puede elegir ADMIN. La contraseña se guarda con BCrypt (hash con sal) y no se devuelve nunca; el email se guarda en minúsculas y es único sin distinguir mayúsculas (409 si ya existe).
 
-Para iniciar sesión envío email y contraseña a `POST /auth/login` y recibo `{"accessToken": "...", "tipo": "Bearer", "expiraEn": 900}`. El access token es un JWT firmado con HS256 que dura 15 minutos (`JWT_EXPIRACION_MINUTOS`) y lleva el id del usuario y su rol. Se envía en la cabecera `Authorization: Bearer <token>`; en Swagger se pega con el botón «Authorize». Si el email no existe o la contraseña es incorrecta, la respuesta es la misma (401 «Credenciales incorrectas»), y en ambos casos se ejecuta BCrypt para que el tiempo de respuesta tampoco delate qué cuentas existen. Por ahora los endpoints existentes siguen abiertos: el token se valida y se identifica al usuario, pero exigirlo por rol llega en el siguiente paso de la etapa.
+Para iniciar sesión envío email y contraseña a `POST /auth/login` y recibo `{"accessToken": "...", "tipo": "Bearer", "expiraEn": 900, "refreshToken": "..."}`. El access token es un JWT firmado con HS256 que dura 15 minutos (`JWT_EXPIRACION_MINUTOS`) y lleva el id del usuario y su rol. Se envía en la cabecera `Authorization: Bearer <token>`; en Swagger se pega con el botón «Authorize». Si el email no existe o la contraseña es incorrecta, la respuesta es la misma (401 «Credenciales incorrectas»), y en ambos casos se ejecuta BCrypt para que el tiempo de respuesta tampoco delate qué cuentas existen. Por ahora los endpoints existentes siguen abiertos: el token se valida y se identifica al usuario, pero exigirlo por rol llega en el siguiente paso de la etapa.
+
+El refresh token dura 7 días (`REFRESH_EXPIRACION_DIAS`) y sirve para una sola vez: `POST /auth/refresh` con `{"refreshToken": "..."}` devuelve un access token y un refresh token nuevos. Si llega uno que ya se había usado, revoco toda esa sesión, porque alguien tiene una copia; por eso un cliente no debe lanzar dos renovaciones a la vez con el mismo token. `POST /auth/logout` revoca la sesión (204). El access token ya emitido sigue valiendo hasta que caduque.
 
 Los errores se devuelven en formato Problem Details (RFC 9457) con `Content-Type: application/problem+json`:
 
@@ -140,6 +142,7 @@ El mismo comando corre en GitHub Actions en cada pull request y en cada push a `
 - **Claves foráneas compuestas:** una reserva referencia `(servicio_id, negocio_id)` y `(recurso_id, negocio_id)`, de modo que la base de datos impide mezclar datos de negocios distintos.
 - **Cero dobles reservas:** una restricción de exclusión de PostgreSQL (`EXCLUDE USING gist` sobre el recurso y el rango `[inicio, fin)` de las reservas confirmadas) impide que dos reservas del mismo recurso se solapen, incluso si llegan a la vez o si el código tiene un fallo. Además bloqueo la fila del recurso al reservar para que las peticiones concurrentes hagan cola: solo con la restricción, una ráfaga sobre el mismo turno provocaba deadlocks que agotaban el pool de conexiones. Lo verifico con una prueba de 50 hilos sobre el mismo turno. Las mediciones, las alternativas y las limitaciones están en [docs/concurrencia.md](docs/concurrencia.md).
 - **JWT con HS256 y sin estado:** firmo los tokens con una clave simétrica que viene de una variable de entorno (la API no arranca si tiene menos de 32 bytes), porque una sola API firma y verifica; con varios servicios verificando usaría RS256. El precio de no guardar nada en el servidor es que un access token no se puede revocar antes de caducar, por eso dura poco.
+- **Refresh tokens opacos, hasheados y rotados:** son 256 bits aleatorios y en la base solo guardo su SHA-256 (con esa entropía no hace falta un hash lento, y necesito buscar por él). Bloqueo la fila del usuario al renovar para que dos peticiones simultáneas con el mismo token no obtengan dos sesiones; lo verifico con 10 hilos.
 - **Organización por funcionalidad:** el código está en paquetes `negocio/`, `servicio/` y `recurso/`, no separado por capas técnicas.
 - **DTO como `record`:** los objetos de entrada y salida son inmutables y las entidades JPA quedan fuera de la API.
 

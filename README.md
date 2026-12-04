@@ -127,7 +127,7 @@ Sin token válido la respuesta es 401 (con `WWW-Authenticate: Bearer`) y con un 
 
 El registro público no permite crear administradores. Para el primero defino `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el `.env`: se crea al arrancar si todavía no existe ninguno.
 
-Limito las peticiones por dirección IP: 10 por minuto entre login y registro (`LIMITE_CREDENCIALES_POR_MINUTO`) y 120 por minuto para el resto de la API (`LIMITE_GENERAL_POR_MINUTO`); el health check queda fuera. Al superar el límite la respuesta es 429 con la cabecera `Retry-After` en segundos.
+Limito las peticiones por dirección IP: 10 por minuto entre login, registro y renovación de sesión (`LIMITE_CREDENCIALES_POR_MINUTO`) y 120 por minuto para el resto de la API (`LIMITE_GENERAL_POR_MINUTO`); el health check queda fuera. Al superar el límite la respuesta es 429 con la cabecera `Retry-After` en segundos.
 
 Los errores se devuelven en formato Problem Details (RFC 9457) con `Content-Type: application/problem+json`:
 

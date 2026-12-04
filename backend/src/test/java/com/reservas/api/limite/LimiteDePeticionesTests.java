@@ -90,6 +90,21 @@ class LimiteDePeticionesTests {
     }
 
     @Test
+    void laRenovacionComparteElCupoDeCredenciales() throws Exception {
+        agotarLogin("10.0.0.10");
+
+        enviar("10.0.0.10", post("/auth/refresh").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void sinDireccionDeOrigenSeLimitaIgualEnUnCupoComun() throws Exception {
+        agotarLogin(null);
+
+        login(null).andExpect(status().isTooManyRequests());
+    }
+
+    @Test
     void unaRutaCodificadaNoEsquivaElCupoDeLogin() throws Exception {
         agotarLogin("10.0.0.6");
 

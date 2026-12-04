@@ -16,11 +16,12 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Limita las peticiones por dirección IP: un cupo estrecho para el login y el registro, y otro más
- * amplio para el resto de la API.
+ * Limita las peticiones por dirección IP: un cupo estrecho para las de credenciales (login, registro y
+ * renovación de sesión) y otro más amplio para el resto de la API.
  *
  * <p>La IP es la de la conexión. No se lee {@code X-Forwarded-For} porque cualquiera puede inventarlo;
  * detrás de un proxy habrá que configurar Spring para que confíe solo en el de la plataforma.
@@ -30,10 +31,15 @@ public class LimiteDePeticionesFilter extends OncePerRequestFilter {
     // Se compara con los matchers de Spring y no con el texto de la URI: así /auth/%6Cogin también cuenta
     private static final RequestMatcher CREDENCIALES = new OrRequestMatcher(
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/auth/login"),
-            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/auth/registro"));
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/auth/registro"),
+            // Cada renovación bloquea la fila del usuario y escribe en la base
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/auth/refresh"));
 
     private static final RequestMatcher SALUD =
             PathPatternRequestMatcher.withDefaults().matcher("/actuator/health/**");
+
+    // Las peticiones sin dirección de origen comparten un cupo, en vez de quedar sin límite o fallar
+    private static final String ORIGEN_DESCONOCIDO = "desconocido";
 
     private final LimitadorDePeticiones credenciales;
     private final LimitadorDePeticiones general;
@@ -56,7 +62,8 @@ public class LimiteDePeticionesFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain cadena) throws ServletException, IOException {
         LimitadorDePeticiones limitador = CREDENCIALES.matches(request) ? credenciales : general;
-        Optional<Duration> espera = limitador.consumir(request.getRemoteAddr());
+        String origen = Objects.requireNonNullElse(request.getRemoteAddr(), ORIGEN_DESCONOCIDO);
+        Optional<Duration> espera = limitador.consumir(origen);
         if (espera.isEmpty()) {
             cadena.doFilter(request, response);
             return;

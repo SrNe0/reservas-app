@@ -6,8 +6,8 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Declara en Swagger cómo se autentica la API. Con esto aparece el botón «Authorize», donde se pega
- * el accessToken que devuelve /auth/login. Los endpoints que lo exijan lo indicarán con
- * {@code @SecurityRequirement(name = "bearerAuth")} cuando se protejan.
+ * el accessToken que devuelve /auth/login. Los endpoints protegidos lo indican con
+ * {@code @SecurityRequirement}; la regla que de verdad se aplica está en {@link SeguridadConfig}.
  */
 @Configuration
 @SecurityScheme(

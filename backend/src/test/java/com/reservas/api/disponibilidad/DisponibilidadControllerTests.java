@@ -1,5 +1,6 @@
 package com.reservas.api.disponibilidad;
 
+import com.reservas.api.AutenticacionDePrueba;
 import com.reservas.api.TestcontainersConfiguration;
 import com.reservas.api.horario.Horario;
 import com.reservas.api.horario.HorarioRepository;
@@ -37,12 +38,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // Bogotá es UTC-5 todo el año, así que 09:00 locales son las 14:00 UTC.
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, DisponibilidadControllerTests.RelojFijo.class})
+@Import({TestcontainersConfiguration.class,
+        DisponibilidadControllerTests.RelojFijo.class,
+        AutenticacionDePrueba.ComoAdmin.class})
 @Transactional
 class DisponibilidadControllerTests {
 
     private static final short LUNES = 1;
     private static final short DOMINGO = 7;
+
+    @Autowired
+    private AutenticacionDePrueba.Administrador admin;
 
     @TestConfiguration
     static class RelojFijo {
@@ -75,7 +81,7 @@ class DisponibilidadControllerTests {
 
     @Test
     void horarioPartidoDevuelveTurnosDeAmbosTramos() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota", admin.id()));
         Recurso recurso = recursos.save(new Recurso(negocio.getId(), "Sillón 1", true));
         Servicio servicio = servicios.save(servicio(negocio, 60, true));
         horarios.save(new Horario(negocio.getId(), LUNES, LocalTime.of(9, 0), LocalTime.of(13, 0)));
@@ -94,7 +100,7 @@ class DisponibilidadControllerTests {
 
     @Test
     void usaLaZonaHorariaDelNegocio() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Peluquería", null, "Europe/Madrid"));
+        Negocio negocio = negocios.save(new Negocio("Peluquería", null, "Europe/Madrid", admin.id()));
         Recurso recurso = recursos.save(new Recurso(negocio.getId(), "Silla 1", true));
         Servicio servicio = servicios.save(servicio(negocio, 60, true));
         horarios.save(new Horario(negocio.getId(), LUNES, LocalTime.of(9, 0), LocalTime.of(10, 0)));
@@ -108,7 +114,7 @@ class DisponibilidadControllerTests {
 
     @Test
     void unaReservaConfirmadaOcupaSusTurnos() throws Exception {
-        Negocio negocio = negocios.saveAndFlush(new Negocio("Barbería", null, "America/Bogota"));
+        Negocio negocio = negocios.saveAndFlush(new Negocio("Barbería", null, "America/Bogota", admin.id()));
         Recurso recurso = recursos.saveAndFlush(new Recurso(negocio.getId(), "Sillón 1", true));
         Servicio servicio = servicios.saveAndFlush(servicio(negocio, 60, true));
         horarios.save(new Horario(negocio.getId(), LUNES, LocalTime.of(9, 0), LocalTime.of(13, 0)));
@@ -125,7 +131,7 @@ class DisponibilidadControllerTests {
 
     @Test
     void unaReservaCanceladaNoOcupaTurnos() throws Exception {
-        Negocio negocio = negocios.saveAndFlush(new Negocio("Barbería", null, "America/Bogota"));
+        Negocio negocio = negocios.saveAndFlush(new Negocio("Barbería", null, "America/Bogota", admin.id()));
         Recurso recurso = recursos.saveAndFlush(new Recurso(negocio.getId(), "Sillón 1", true));
         Servicio servicio = servicios.saveAndFlush(servicio(negocio, 60, true));
         horarios.save(new Horario(negocio.getId(), LUNES, LocalTime.of(9, 0), LocalTime.of(13, 0)));
@@ -138,7 +144,7 @@ class DisponibilidadControllerTests {
 
     @Test
     void laReservaDeOtroRecursoNoAfecta() throws Exception {
-        Negocio negocio = negocios.saveAndFlush(new Negocio("Barbería", null, "America/Bogota"));
+        Negocio negocio = negocios.saveAndFlush(new Negocio("Barbería", null, "America/Bogota", admin.id()));
         Recurso uno = recursos.saveAndFlush(new Recurso(negocio.getId(), "Sillón 1", true));
         Recurso dos = recursos.saveAndFlush(new Recurso(negocio.getId(), "Sillón 2", true));
         Servicio servicio = servicios.saveAndFlush(servicio(negocio, 60, true));
@@ -152,7 +158,7 @@ class DisponibilidadControllerTests {
 
     @Test
     void noOfreceTurnosQueYaEmpezaron() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota", admin.id()));
         Recurso recurso = recursos.save(new Recurso(negocio.getId(), "Sillón 1", true));
         Servicio servicio = servicios.save(servicio(negocio, 60, true));
         horarios.save(new Horario(negocio.getId(), DOMINGO, LocalTime.of(9, 0), LocalTime.of(13, 0)));
@@ -166,7 +172,7 @@ class DisponibilidadControllerTests {
 
     @Test
     void unDiaSinHorarioDevuelveListaVacia() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota", admin.id()));
         Recurso recurso = recursos.save(new Recurso(negocio.getId(), "Sillón 1", true));
         Servicio servicio = servicios.save(servicio(negocio, 60, true));
         horarios.save(new Horario(negocio.getId(), LUNES, LocalTime.of(9, 0), LocalTime.of(13, 0)));
@@ -179,7 +185,7 @@ class DisponibilidadControllerTests {
 
     @Test
     void unRecursoOUnServicioInactivoDevuelveListaVacia() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota", admin.id()));
         Recurso inactivo = recursos.save(new Recurso(negocio.getId(), "Sillón roto", false));
         Recurso activo = recursos.save(new Recurso(negocio.getId(), "Sillón 1", true));
         Servicio servicioActivo = servicios.save(servicio(negocio, 60, true));
@@ -196,8 +202,8 @@ class DisponibilidadControllerTests {
 
     @Test
     void unRecursoOUnServicioDeOtroNegocioDevuelve404() throws Exception {
-        Negocio a = negocios.save(new Negocio("Barbería A", null, "America/Bogota"));
-        Negocio b = negocios.save(new Negocio("Cancha B", null, "America/Bogota"));
+        Negocio a = negocios.save(new Negocio("Barbería A", null, "America/Bogota", admin.id()));
+        Negocio b = negocios.save(new Negocio("Cancha B", null, "America/Bogota", admin.id()));
         Recurso recursoDeA = recursos.save(new Recurso(a.getId(), "Sillón 1", true));
         Servicio servicioDeA = servicios.save(servicio(a, 60, true));
         Recurso recursoDeB = recursos.save(new Recurso(b.getId(), "Cancha Norte", true));
@@ -219,7 +225,7 @@ class DisponibilidadControllerTests {
 
     @Test
     void rechazaFechasPasadasYDemasiadoLejanas() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota", admin.id()));
         Recurso recurso = recursos.save(new Recurso(negocio.getId(), "Sillón 1", true));
         Servicio servicio = servicios.save(servicio(negocio, 60, true));
 
@@ -234,7 +240,7 @@ class DisponibilidadControllerTests {
 
     @Test
     void faltarUnParametroOEnviarUnaFechaMalFormadaDevuelve400() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota", admin.id()));
         Recurso recurso = recursos.save(new Recurso(negocio.getId(), "Sillón 1", true));
         Servicio servicio = servicios.save(servicio(negocio, 60, true));
 
@@ -259,8 +265,8 @@ class DisponibilidadControllerTests {
 
     private void insertarReserva(Negocio negocio, Servicio servicio, Recurso recurso,
                                  String inicio, String fin, String estado) {
-        jdbc.update("INSERT INTO reserva (negocio_id, servicio_id, recurso_id, inicio, fin, precio, estado) "
-                        + "VALUES (?, ?, ?, ?, ?, 10.00, ?)",
+        jdbc.update("INSERT INTO reserva (cliente_id, negocio_id, servicio_id, recurso_id, inicio, fin, precio, estado) "
+                        + "VALUES ((SELECT min(id) FROM usuario), ?, ?, ?, ?, ?, 10.00, ?)",
                 negocio.getId(), servicio.getId(), recurso.getId(),
                 OffsetDateTime.parse(inicio), OffsetDateTime.parse(fin), estado);
     }

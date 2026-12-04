@@ -1,5 +1,6 @@
 package com.reservas.api.disponibilidad;
 
+import com.reservas.api.AutenticacionDePrueba;
 import com.reservas.api.TestcontainersConfiguration;
 import com.reservas.api.horario.Horario;
 import com.reservas.api.horario.HorarioRepository;
@@ -35,12 +36,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // (las 02:00-02:59 no existen). Antes del cambio rige UTC-5 y después UTC-4.
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, DisponibilidadCambioDeHoraTests.RelojFijo.class})
+@Import({TestcontainersConfiguration.class,
+        DisponibilidadCambioDeHoraTests.RelojFijo.class,
+        AutenticacionDePrueba.ComoAdmin.class})
 @Transactional
 class DisponibilidadCambioDeHoraTests {
 
     private static final short DOMINGO = 7;
     private static final String DIA_DEL_CAMBIO = "2027-03-14";
+
+    @Autowired
+    private AutenticacionDePrueba.Administrador admin;
 
     @TestConfiguration
     static class RelojFijo {
@@ -70,7 +76,7 @@ class DisponibilidadCambioDeHoraTests {
 
     @Test
     void unHorarioQueDesapareceEnElSaltoDeHoraSeIgnoraYElRestoSigueFuncionando() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería NY", null, "America/New_York"));
+        Negocio negocio = negocios.save(new Negocio("Barbería NY", null, "America/New_York", admin.id()));
         Recurso recurso = recursos.save(new Recurso(negocio.getId(), "Sillón 1", true));
         Servicio servicio = servicios.save(
                 new Servicio(negocio.getId(), "Corte", 60, new BigDecimal("10.00"), true));
@@ -87,7 +93,7 @@ class DisponibilidadCambioDeHoraTests {
 
     @Test
     void unHorarioQueAtraviesaElSaltoDuraUnaHoraMenos() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería NY", null, "America/New_York"));
+        Negocio negocio = negocios.save(new Negocio("Barbería NY", null, "America/New_York", admin.id()));
         Recurso recurso = recursos.save(new Recurso(negocio.getId(), "Sillón 1", true));
         Servicio servicio = servicios.save(
                 new Servicio(negocio.getId(), "Corte", 60, new BigDecimal("10.00"), true));

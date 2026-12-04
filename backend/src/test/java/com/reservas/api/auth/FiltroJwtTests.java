@@ -47,7 +47,7 @@ class FiltroJwtTests {
     @RestController
     static class QuienSoy {
 
-        @GetMapping("/pruebas/quien-soy")
+        @GetMapping("/auth/quien-soy")
         String quienSoy() {
             Authentication a = SecurityContextHolder.getContext().getAuthentication();
             if (a == null || !(a.getPrincipal() instanceof DatosDelToken datos)) {
@@ -72,14 +72,14 @@ class FiltroJwtTests {
     void conUnTokenValidoElControladorVeAlUsuarioYSuRol() throws Exception {
         String token = jwt.emitir(usuario(7L, Rol.NEGOCIO));
 
-        mockMvc.perform(get("/pruebas/quien-soy").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/auth/quien-soy").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(content().string("7:ROLE_NEGOCIO"));
     }
 
     @Test
     void sinCabeceraLaPeticionEsAnonima() throws Exception {
-        mockMvc.perform(get("/pruebas/quien-soy"))
+        mockMvc.perform(get("/auth/quien-soy"))
                 .andExpect(status().isOk())
                 .andExpect(content().string("anonimo"));
     }
@@ -88,7 +88,7 @@ class FiltroJwtTests {
     void conUnTokenManipuladoLaPeticionSigueComoAnonima() throws Exception {
         String token = jwt.emitir(usuario(7L, Rol.CLIENTE));
 
-        mockMvc.perform(get("/pruebas/quien-soy").header("Authorization", "Bearer " + token + "x"))
+        mockMvc.perform(get("/auth/quien-soy").header("Authorization", "Bearer " + token + "x"))
                 .andExpect(status().isOk())
                 .andExpect(content().string("anonimo"));
     }
@@ -98,7 +98,7 @@ class FiltroJwtTests {
         Clock haceUnaHora = Clock.fixed(Instant.now().minusSeconds(3600), ZoneOffset.UTC);
         String caducado = new JwtService(secreto, 15, haceUnaHora).emitir(usuario(7L, Rol.ADMIN));
 
-        mockMvc.perform(get("/pruebas/quien-soy").header("Authorization", "Bearer " + caducado))
+        mockMvc.perform(get("/auth/quien-soy").header("Authorization", "Bearer " + caducado))
                 .andExpect(status().isOk())
                 .andExpect(content().string("anonimo"));
     }
@@ -107,7 +107,7 @@ class FiltroJwtTests {
     void unEsquemaDistintoDeBearerSeIgnora() throws Exception {
         String token = jwt.emitir(usuario(7L, Rol.CLIENTE));
 
-        mockMvc.perform(get("/pruebas/quien-soy").header("Authorization", "Basic " + token))
+        mockMvc.perform(get("/auth/quien-soy").header("Authorization", "Basic " + token))
                 .andExpect(status().isOk())
                 .andExpect(content().string("anonimo"));
     }

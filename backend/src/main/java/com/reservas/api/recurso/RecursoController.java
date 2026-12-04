@@ -1,8 +1,12 @@
 package com.reservas.api.recurso;
 
+import com.reservas.api.auth.DatosDelToken;
+import com.reservas.api.auth.OpenApiConfig;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,9 +31,11 @@ public class RecursoController {
         this.servicio = servicio;
     }
 
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
     @PostMapping
-    public ResponseEntity<RecursoResponse> crear(@PathVariable Long negocioId, @Valid @RequestBody RecursoRequest datos) {
-        RecursoResponse creado = servicio.crear(negocioId, datos);
+    public ResponseEntity<RecursoResponse> crear(@PathVariable Long negocioId, @Valid @RequestBody RecursoRequest datos,
+                                                 @AuthenticationPrincipal DatosDelToken quien) {
+        RecursoResponse creado = servicio.crear(negocioId, datos, quien);
         URI ubicacion = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(creado.id()).toUri();
         return ResponseEntity.created(ubicacion).body(creado);
     }
@@ -44,15 +50,19 @@ public class RecursoController {
         return servicio.obtener(negocioId, id);
     }
 
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
     @PutMapping("/{id}")
     public RecursoResponse actualizar(@PathVariable Long negocioId, @PathVariable Long id,
-                                      @Valid @RequestBody RecursoActualizarRequest datos) {
-        return servicio.actualizar(negocioId, id, datos);
+                                      @Valid @RequestBody RecursoActualizarRequest datos,
+                                      @AuthenticationPrincipal DatosDelToken quien) {
+        return servicio.actualizar(negocioId, id, datos, quien);
     }
 
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(@PathVariable Long negocioId, @PathVariable Long id) {
-        servicio.eliminar(negocioId, id);
+    public ResponseEntity<Void> eliminar(@PathVariable Long negocioId, @PathVariable Long id,
+                                         @AuthenticationPrincipal DatosDelToken quien) {
+        servicio.eliminar(negocioId, id, quien);
         return ResponseEntity.noContent().build();
     }
 }

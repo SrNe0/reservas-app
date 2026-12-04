@@ -7,6 +7,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -43,6 +45,19 @@ public class ManejadorDeErrores extends ResponseEntityExceptionHandler {
         problema.setProperty("errores", errores);
 
         return handleExceptionInternal(ex, problema, headers, status, request);
+    }
+
+    // Sin estos dos, el manejador genérico de abajo convertiría los rechazos de seguridad en un 500
+    @ExceptionHandler(AuthenticationException.class)
+    public ProblemDetail manejarFaltaDeAutenticacion(AuthenticationException ex) {
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.UNAUTHORIZED, "Necesitas un token de acceso válido para esta operación.");
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail manejarFaltaDePermiso(AccessDeniedException ex) {
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.FORBIDDEN, "No tienes permiso para esta operación.");
     }
 
     @ExceptionHandler(Exception.class)

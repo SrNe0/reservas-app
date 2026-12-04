@@ -1,5 +1,6 @@
 package com.reservas.api.servicio;
 
+import com.reservas.api.AutenticacionDePrueba;
 import com.reservas.api.TestcontainersConfiguration;
 import com.reservas.api.negocio.Negocio;
 import com.reservas.api.negocio.NegocioRepository;
@@ -26,9 +27,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, AutenticacionDePrueba.ComoAdmin.class})
 @Transactional
 class ServicioControllerTests {
+
+    @Autowired
+    private AutenticacionDePrueba.Administrador admin;
 
     @Autowired
     private MockMvc mockMvc;
@@ -44,7 +48,7 @@ class ServicioControllerTests {
 
     @Test
     void crearDevuelve201ConLocationYQuedaActivoPorDefecto() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC", admin.id()));
 
         mockMvc.perform(post("/negocios/" + negocio.getId() + "/servicios")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -71,7 +75,7 @@ class ServicioControllerTests {
 
     @Test
     void crearConDuracionOPrecioInvalidosDevuelve400() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC", admin.id()));
 
         mockMvc.perform(post("/negocios/" + negocio.getId() + "/servicios")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -83,8 +87,8 @@ class ServicioControllerTests {
 
     @Test
     void listarDevuelveSoloLosServiciosDelNegocio() throws Exception {
-        Negocio a = negocios.save(new Negocio("Barbería A", null, "UTC"));
-        Negocio b = negocios.save(new Negocio("Consultorio B", null, "UTC"));
+        Negocio a = negocios.save(new Negocio("Barbería A", null, "UTC", admin.id()));
+        Negocio b = negocios.save(new Negocio("Consultorio B", null, "UTC", admin.id()));
         servicios.save(nuevo(a, "Corte"));
         servicios.save(nuevo(a, "Barba"));
         servicios.save(nuevo(b, "Consulta"));
@@ -96,8 +100,8 @@ class ServicioControllerTests {
 
     @Test
     void unServicioDeOtroNegocioSeComportaComoSiNoExistiera() throws Exception {
-        Negocio a = negocios.save(new Negocio("Barbería A", null, "UTC"));
-        Negocio b = negocios.save(new Negocio("Consultorio B", null, "UTC"));
+        Negocio a = negocios.save(new Negocio("Barbería A", null, "UTC", admin.id()));
+        Negocio b = negocios.save(new Negocio("Consultorio B", null, "UTC", admin.id()));
         Servicio deB = servicios.save(nuevo(b, "Consulta"));
 
         mockMvc.perform(get("/negocios/" + a.getId() + "/servicios/" + deB.getId()))
@@ -114,7 +118,7 @@ class ServicioControllerTests {
 
     @Test
     void actualizarCambiaLosDatos() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC", admin.id()));
         Servicio servicio = servicios.save(nuevo(negocio, "Corte"));
 
         mockMvc.perform(put("/negocios/" + negocio.getId() + "/servicios/" + servicio.getId())
@@ -130,7 +134,7 @@ class ServicioControllerTests {
 
     @Test
     void actualizarSinActivoDevuelve400() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC", admin.id()));
         Servicio servicio = servicios.save(nuevo(negocio, "Corte"));
 
         mockMvc.perform(put("/negocios/" + negocio.getId() + "/servicios/" + servicio.getId())
@@ -143,7 +147,7 @@ class ServicioControllerTests {
 
     @Test
     void eliminarDevuelve204() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC", admin.id()));
         Servicio servicio = servicios.save(nuevo(negocio, "Corte"));
 
         mockMvc.perform(delete("/negocios/" + negocio.getId() + "/servicios/" + servicio.getId()))
@@ -154,13 +158,13 @@ class ServicioControllerTests {
 
     @Test
     void eliminarUnServicioConReservasDevuelve409() throws Exception {
-        Negocio negocio = negocios.saveAndFlush(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.saveAndFlush(new Negocio("Barbería", null, "UTC", admin.id()));
         Servicio servicio = servicios.saveAndFlush(nuevo(negocio, "Corte"));
         Long recursoId = jdbc.queryForObject(
                 "INSERT INTO recurso (negocio_id, nombre) VALUES (?, 'Sillón 1') RETURNING id",
                 Long.class, negocio.getId());
-        jdbc.update("INSERT INTO reserva (negocio_id, servicio_id, recurso_id, inicio, fin, precio) "
-                        + "VALUES (?, ?, ?, '2030-01-01 10:00+00', '2030-01-01 10:30+00', 10.00)",
+        jdbc.update("INSERT INTO reserva (cliente_id, negocio_id, servicio_id, recurso_id, inicio, fin, precio) "
+                        + "VALUES ((SELECT min(id) FROM usuario), ?, ?, ?, '2030-01-01 10:00+00', '2030-01-01 10:30+00', 10.00)",
                 negocio.getId(), servicio.getId(), recursoId);
 
         mockMvc.perform(delete("/negocios/" + negocio.getId() + "/servicios/" + servicio.getId()))

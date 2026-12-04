@@ -1,7 +1,9 @@
 package com.reservas.api.reserva;
 
+import com.reservas.api.auth.DatosDelToken;
 import com.reservas.api.disponibilidad.DisponibilidadService;
 import com.reservas.api.disponibilidad.Tramo;
+import com.reservas.api.negocio.AccesoANegocios;
 import com.reservas.api.negocio.Negocio;
 import com.reservas.api.negocio.NegocioRepository;
 import com.reservas.api.recurso.Recurso;
@@ -35,21 +37,23 @@ public class ReservaService {
     private final RecursoRepository recursos;
     private final ServicioRepository servicios;
     private final DisponibilidadService disponibilidad;
+    private final AccesoANegocios acceso;
     private final Clock reloj;
 
     public ReservaService(ReservaRepository repositorio, NegocioRepository negocios,
                           RecursoRepository recursos, ServicioRepository servicios,
-                          DisponibilidadService disponibilidad, Clock reloj) {
+                          DisponibilidadService disponibilidad, AccesoANegocios acceso, Clock reloj) {
         this.repositorio = repositorio;
         this.negocios = negocios;
         this.recursos = recursos;
         this.servicios = servicios;
         this.disponibilidad = disponibilidad;
+        this.acceso = acceso;
         this.reloj = reloj;
     }
 
     @Transactional
-    public ReservaResponse crear(Long negocioId, ReservaRequest datos) {
+    public ReservaResponse crear(Long negocioId, ReservaRequest datos, DatosDelToken quien) {
         Negocio negocio = negocios.findById(negocioId).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe el negocio " + negocioId));
         Recurso recurso = recursos.buscarBloqueandoParaReservar(datos.recursoId(), negocioId).orElseThrow(() ->
@@ -67,7 +71,7 @@ public class ReservaService {
         verificarTurno(negocio, recurso, servicio, new Tramo(datos.inicio(), fin), null);
 
         Reserva reserva = new Reserva(negocioId, servicio.getId(), recurso.getId(),
-                datos.inicio(), fin, servicio.getPrecio());
+                datos.inicio(), fin, servicio.getPrecio(), quien.usuarioId());
         try {
             return ReservaResponse.de(repositorio.save(reserva));
         } catch (DataIntegrityViolationException e) {
@@ -79,10 +83,8 @@ public class ReservaService {
     }
 
     @Transactional(readOnly = true)
-    public List<ReservaResponse> listar(Long negocioId, Long recursoId) {
-        if (!negocios.existsById(negocioId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe el negocio " + negocioId);
-        }
+    public List<ReservaResponse> listar(Long negocioId, Long recursoId, DatosDelToken quien) {
+        acceso.exigirGestion(negocioId, quien);
         List<Reserva> reservas = recursoId == null
                 ? repositorio.findByNegocioIdOrderByInicio(negocioId)
                 : repositorio.findByNegocioIdAndRecursoIdOrderByInicio(negocioId, recursoId);
@@ -90,24 +92,25 @@ public class ReservaService {
     }
 
     @Transactional(readOnly = true)
-    public ReservaResponse obtener(Long negocioId, Long id) {
-        return ReservaResponse.de(repositorio.findByIdAndNegocioId(id, negocioId).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "No existe la reserva " + id + " en el negocio " + negocioId)));
+    public ReservaResponse obtener(Long negocioId, Long id, DatosDelToken quien) {
+        Reserva reserva = repositorio.findByIdAndNegocioId(id, negocioId)
+                .orElseThrow(() -> reservaNoEncontrada(negocioId, id));
+        exigirAccesoAReserva(reserva, quien);
+        return ReservaResponse.de(reserva);
     }
 
     @Transactional
-    public ReservaResponse cancelar(Long negocioId, Long id) {
-        Reserva reserva = buscarReservaModificable(negocioId, id);
+    public ReservaResponse cancelar(Long negocioId, Long id, DatosDelToken quien) {
+        Reserva reserva = buscarReservaModificable(negocioId, id, quien);
         reserva.cancelar();
         return ReservaResponse.de(reserva);
     }
 
     @Transactional
-    public ReservaResponse reprogramar(Long negocioId, Long id, ReprogramarRequest datos) {
+    public ReservaResponse reprogramar(Long negocioId, Long id, ReprogramarRequest datos, DatosDelToken quien) {
         Negocio negocio = negocios.findById(negocioId).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe el negocio " + negocioId));
-        Reserva reserva = buscarReservaModificable(negocioId, id);
+        Reserva reserva = buscarReservaModificable(negocioId, id, quien);
 
         Long recursoDestinoId = datos.recursoId() != null ? datos.recursoId() : reserva.getRecursoId();
         Recurso recurso = recursos.buscarBloqueandoParaReservar(recursoDestinoId, negocioId).orElseThrow(() ->
@@ -137,10 +140,23 @@ public class ReservaService {
         }
     }
 
-    private Reserva buscarReservaModificable(Long negocioId, Long id) {
-        Reserva reserva = repositorio.buscarBloqueando(id, negocioId).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "No existe la reserva " + id + " en el negocio " + negocioId));
+    private void exigirAccesoAReserva(Reserva reserva, DatosDelToken quien) {
+        if (reserva.getClienteId().equals(quien.usuarioId()) || quien.esAdmin()) {
+            return;
+        }
+        boolean gestionaElNegocio = negocios.findById(reserva.getNegocioId())
+                .map(negocio -> negocio.loGestiona(quien))
+                .orElse(false);
+        if (!gestionaElNegocio) {
+            throw reservaNoEncontrada(reserva.getNegocioId(), reserva.getId());
+        }
+    }
+
+    private Reserva buscarReservaModificable(Long negocioId, Long id, DatosDelToken quien) {
+        Reserva reserva = repositorio.buscarBloqueando(id, negocioId)
+                .orElseThrow(() -> reservaNoEncontrada(negocioId, id));
+        // Comprobar acceso antes del estado o la antelación para no revelar con un 409 que la reserva existe
+        exigirAccesoAReserva(reserva, quien);
         if (reserva.getEstado() == EstadoReserva.CANCELADA) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La reserva ya está cancelada");
         }
@@ -149,6 +165,11 @@ public class ReservaService {
                     "Se requieren al menos 2 horas de antelación para modificar la reserva");
         }
         return reserva;
+    }
+
+    private ResponseStatusException reservaNoEncontrada(Long negocioId, Long id) {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "No existe la reserva " + id + " en el negocio " + negocioId);
     }
 
     private boolean violaLaRestriccionDeSolape(DataIntegrityViolationException e) {

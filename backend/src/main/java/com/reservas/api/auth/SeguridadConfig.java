@@ -24,10 +24,12 @@ public class SeguridadConfig {
     SecurityFilterChain cadenaDeFiltros(
             HttpSecurity http, JwtService jwt, RespuestasDeSeguridad respuestas, Clock reloj,
             @Value("${app.limite.credenciales-por-minuto}") int credencialesPorMinuto,
+            @Value("${app.limite.renovacion-por-minuto}") int renovacionPorMinuto,
             @Value("${app.limite.general-por-minuto}") int generalPorMinuto,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolvedor) throws Exception {
         var limite = new LimiteDePeticionesFilter(
                 new LimitadorDePeticiones(credencialesPorMinuto, reloj),
+                new LimitadorDePeticiones(renovacionPorMinuto, reloj),
                 new LimitadorDePeticiones(generalPorMinuto, reloj),
                 resolvedor);
         return http

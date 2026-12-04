@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import({TestcontainersConfiguration.class, LimiteDePeticionesTests.RelojConfig.class})
 @TestPropertySource(properties = {
         "app.limite.credenciales-por-minuto=3",
+        "app.limite.renovacion-por-minuto=4",
         "app.limite.general-por-minuto=5"
 })
 class LimiteDePeticionesTests {
@@ -90,11 +91,37 @@ class LimiteDePeticionesTests {
     }
 
     @Test
-    void laRenovacionComparteElCupoDeCredenciales() throws Exception {
+    void conElCupoDeLoginAgotadoLaRenovacionSigueAdmitida() throws Exception {
         agotarLogin("10.0.0.10");
 
-        enviar("10.0.0.10", post("/auth/refresh").contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isTooManyRequests());
+        renovar("10.0.0.10").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void laRenovacionTieneSuPropioLimiteYResponde429AlSuperarlo() throws Exception {
+        agotarRenovacion("10.0.0.11");
+
+        renovar("10.0.0.11")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "15"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void conElCupoDeRenovacionAgotadoElLoginSigueAdmitido() throws Exception {
+        agotarRenovacion("10.0.0.12");
+
+        login("10.0.0.12").andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void agotarLaRenovacionNoGastaDelCupoGeneral() throws Exception {
+        agotarRenovacion("10.0.0.13");
+
+        for (int i = 0; i < 5; i++) {
+            enviar("10.0.0.13", get("/negocios")).andExpect(status().isOk());
+        }
+        enviar("10.0.0.13", get("/negocios")).andExpect(status().isTooManyRequests());
     }
 
     @Test
@@ -144,8 +171,19 @@ class LimiteDePeticionesTests {
         }
     }
 
+    // Cuerpo vacío: cada renovación que pasa el filtro responde 400
+    private void agotarRenovacion(String ip) throws Exception {
+        for (int i = 0; i < 4; i++) {
+            renovar(ip).andExpect(status().isBadRequest());
+        }
+    }
+
     private ResultActions login(String ip) throws Exception {
         return enviar(ip, peticionDeLogin());
+    }
+
+    private ResultActions renovar(String ip) throws Exception {
+        return enviar(ip, post("/auth/refresh").contentType(MediaType.APPLICATION_JSON).content("{}"));
     }
 
     private static MockHttpServletRequestBuilder peticionDeLogin() {

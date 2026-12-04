@@ -1,5 +1,7 @@
 package com.reservas.api.horario;
 
+import com.reservas.api.auth.OpenApiConfig;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -27,6 +29,7 @@ public class HorarioController {
         this.servicio = servicio;
     }
 
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
     @PostMapping
     public ResponseEntity<HorarioResponse> crear(@PathVariable Long negocioId,
                                                  @Valid @RequestBody HorarioRequest datos) {
@@ -46,12 +49,14 @@ public class HorarioController {
         return servicio.obtener(negocioId, id);
     }
 
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
     @PutMapping("/{id}")
     public HorarioResponse actualizar(@PathVariable Long negocioId, @PathVariable Long id,
                                      @Valid @RequestBody HorarioRequest datos) {
         return servicio.actualizar(negocioId, id, datos);
     }
 
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(@PathVariable Long negocioId, @PathVariable Long id) {
         servicio.eliminar(negocioId, id);

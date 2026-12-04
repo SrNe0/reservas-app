@@ -106,9 +106,24 @@ Se puede cancelar o reprogramar una reserva hasta 2 horas antes de que empiece (
 
 Para registrarse envío email, contraseña (de 8 a 72 caracteres) y nombre; la cuenta es de CLIENTE salvo que pida `"tipoDeCuenta": "NEGOCIO"`, y no se puede elegir ADMIN. La contraseña se guarda con BCrypt (hash con sal) y no se devuelve nunca; el email se guarda en minúsculas y es único sin distinguir mayúsculas (409 si ya existe).
 
-Para iniciar sesión envío email y contraseña a `POST /auth/login` y recibo `{"accessToken": "...", "tipo": "Bearer", "expiraEn": 900, "refreshToken": "..."}`. El access token es un JWT firmado con HS256 que dura 15 minutos (`JWT_EXPIRACION_MINUTOS`) y lleva el id del usuario y su rol. Se envía en la cabecera `Authorization: Bearer <token>`; en Swagger se pega con el botón «Authorize». Si el email no existe o la contraseña es incorrecta, la respuesta es la misma (401 «Credenciales incorrectas»), y en ambos casos se ejecuta BCrypt para que el tiempo de respuesta tampoco delate qué cuentas existen. Por ahora los endpoints existentes siguen abiertos: el token se valida y se identifica al usuario, pero exigirlo por rol llega en el siguiente paso de la etapa.
+Para iniciar sesión envío email y contraseña a `POST /auth/login` y recibo `{"accessToken": "...", "tipo": "Bearer", "expiraEn": 900, "refreshToken": "..."}`. El access token es un JWT firmado con HS256 que dura 15 minutos (`JWT_EXPIRACION_MINUTOS`) y lleva el id del usuario y su rol. Se envía en la cabecera `Authorization: Bearer <token>`; en Swagger se pega con el botón «Authorize». Si el email no existe o la contraseña es incorrecta, la respuesta es la misma (401 «Credenciales incorrectas»), y en ambos casos se ejecuta BCrypt para que el tiempo de respuesta tampoco delate qué cuentas existen.
 
 El refresh token dura 7 días (`REFRESH_EXPIRACION_DIAS`) y sirve para una sola vez: `POST /auth/refresh` con `{"refreshToken": "..."}` devuelve un access token y un refresh token nuevos. Si llega uno que ya se había usado, revoco toda esa sesión, porque alguien tiene una copia; por eso un cliente no debe lanzar dos renovaciones a la vez con el mismo token. `POST /auth/logout` revoca la sesión (204). El access token ya emitido sigue valiendo hasta que caduque.
+
+### Permisos
+
+| Operación | Quién |
+|---|---|
+| Registro, login, renovación y cierre de sesión; health check y Swagger | Cualquiera |
+| Consultar negocios, servicios, recursos, horarios y disponibilidad (`GET`) | Cualquiera |
+| Crear, editar y eliminar negocios, servicios, recursos y horarios | `NEGOCIO`, `ADMIN` |
+| Listar las reservas de un negocio | `NEGOCIO`, `ADMIN` |
+| Reservar, ver una reserva, cancelar y reprogramar | Cualquier usuario autenticado |
+| Cualquier otra ruta | Cualquier usuario autenticado |
+
+Sin token válido la respuesta es 401 (con `WWW-Authenticate: Bearer`) y con un rol insuficiente, 403. Los permisos son todavía por rol y no por dueño: cualquier cuenta `NEGOCIO` puede gestionar cualquier negocio, y cualquier usuario autenticado puede operar sobre cualquier reserva si conoce su id. El aislamiento por propietario es el siguiente paso de la etapa.
+
+El registro público no permite crear administradores. Para el primero defino `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el `.env`: se crea al arrancar si todavía no existe ninguno.
 
 Los errores se devuelven en formato Problem Details (RFC 9457) con `Content-Type: application/problem+json`:
 

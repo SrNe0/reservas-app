@@ -116,12 +116,14 @@ El refresh token dura 7 días (`REFRESH_EXPIRACION_DIAS`) y sirve para una sola 
 |---|---|
 | Registro, login, renovación y cierre de sesión; health check y Swagger | Cualquiera |
 | Consultar negocios, servicios, recursos, horarios y disponibilidad (`GET`) | Cualquiera |
-| Crear, editar y eliminar negocios, servicios, recursos y horarios | `NEGOCIO`, `ADMIN` |
-| Listar las reservas de un negocio | `NEGOCIO`, `ADMIN` |
-| Reservar, ver una reserva, cancelar y reprogramar | Cualquier usuario autenticado |
+| Crear un negocio (quien lo crea queda como propietario) | `NEGOCIO`, `ADMIN` |
+| Editar y eliminar un negocio, y gestionar sus servicios, recursos y horarios | Su propietario o `ADMIN` |
+| Listar las reservas de un negocio | Su propietario o `ADMIN` |
+| Reservar (la reserva queda a nombre de quien la hace) | Cualquier usuario autenticado |
+| Ver, cancelar y reprogramar una reserva | El cliente que la hizo, el propietario del negocio o `ADMIN` |
 | Cualquier otra ruta | Cualquier usuario autenticado |
 
-Sin token válido la respuesta es 401 (con `WWW-Authenticate: Bearer`) y con un rol insuficiente, 403. Los permisos son todavía por rol y no por dueño: cualquier cuenta `NEGOCIO` puede gestionar cualquier negocio, y cualquier usuario autenticado puede operar sobre cualquier reserva si conoce su id. El aislamiento por propietario es el siguiente paso de la etapa.
+Sin token válido la respuesta es 401 (con `WWW-Authenticate: Bearer`) y con un rol insuficiente, 403. Con el rol correcto pero sobre un negocio o una reserva ajenos la respuesta es **404**, la misma que si no existieran, para no confirmar qué ids pertenecen a otros.
 
 El registro público no permite crear administradores. Para el primero defino `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el `.env`: se crea al arrancar si todavía no existe ninguno.
 
@@ -153,6 +155,8 @@ El mismo comando corre en GitHub Actions en cada pull request y en cada push a `
 ## Decisiones técnicas
 
 - **Aislamiento por negocio desde la ruta:** servicios y recursos cuelgan de `/negocios/{negocioId}/...` y toda consulta busca por `(id, negocioId)`. Si pides un recurso con el negocio equivocado, responde 404 como si no existiera. Hay pruebas que lo verifican.
+- **Aislamiento por propietario:** el rol decide qué tipo de operaciones puede hacer alguien y la propiedad, sobre cuáles. La gestión de un negocio se comprueba en un solo componente (`AccesoANegocios`), y en las reservas el acceso se verifica antes que el estado, para que un 409 no delate una reserva ajena. Lo pruebo con dos dueños y dos clientes.
+- **Dueño y cliente obligatorios:** todo negocio tiene propietario y toda reserva tiene cliente (`NOT NULL`). La migración que lo impuso asigna los datos anteriores a una cuenta heredada, que solo se crea si hacen falta y no permite iniciar sesión; esos datos solo los puede gestionar un `ADMIN`.
 - **El esquema lo maneja Flyway, no Hibernate:** uso `ddl-auto=validate`, así Hibernate solo comprueba que las entidades coincidan con las migraciones.
 - **Claves foráneas compuestas:** una reserva referencia `(servicio_id, negocio_id)` y `(recurso_id, negocio_id)`, de modo que la base de datos impide mezclar datos de negocios distintos.
 - **Cero dobles reservas:** una restricción de exclusión de PostgreSQL (`EXCLUDE USING gist` sobre el recurso y el rango `[inicio, fin)` de las reservas confirmadas) impide que dos reservas del mismo recurso se solapen, incluso si llegan a la vez o si el código tiene un fallo. Además bloqueo la fila del recurso al reservar para que las peticiones concurrentes hagan cola: solo con la restricción, una ráfaga sobre el mismo turno provocaba deadlocks que agotaban el pool de conexiones. Lo verifico con una prueba de 50 hilos sobre el mismo turno. Las mediciones, las alternativas y las limitaciones están en [docs/concurrencia.md](docs/concurrencia.md).

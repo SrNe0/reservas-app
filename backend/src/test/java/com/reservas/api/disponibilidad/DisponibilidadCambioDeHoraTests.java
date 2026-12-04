@@ -45,6 +45,9 @@ class DisponibilidadCambioDeHoraTests {
     private static final short DOMINGO = 7;
     private static final String DIA_DEL_CAMBIO = "2027-03-14";
 
+    @Autowired
+    private AutenticacionDePrueba.Administrador admin;
+
     @TestConfiguration
     static class RelojFijo {
 
@@ -73,7 +76,7 @@ class DisponibilidadCambioDeHoraTests {
 
     @Test
     void unHorarioQueDesapareceEnElSaltoDeHoraSeIgnoraYElRestoSigueFuncionando() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería NY", null, "America/New_York"));
+        Negocio negocio = negocios.save(new Negocio("Barbería NY", null, "America/New_York", admin.id()));
         Recurso recurso = recursos.save(new Recurso(negocio.getId(), "Sillón 1", true));
         Servicio servicio = servicios.save(
                 new Servicio(negocio.getId(), "Corte", 60, new BigDecimal("10.00"), true));
@@ -90,7 +93,7 @@ class DisponibilidadCambioDeHoraTests {
 
     @Test
     void unHorarioQueAtraviesaElSaltoDuraUnaHoraMenos() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería NY", null, "America/New_York"));
+        Negocio negocio = negocios.save(new Negocio("Barbería NY", null, "America/New_York", admin.id()));
         Recurso recurso = recursos.save(new Recurso(negocio.getId(), "Sillón 1", true));
         Servicio servicio = servicios.save(
                 new Servicio(negocio.getId(), "Corte", 60, new BigDecimal("10.00"), true));

@@ -40,6 +40,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 class ManejadorDeErroresTests {
 
+    @Autowired
+    private AutenticacionDePrueba.Administrador admin;
+
     @TestConfiguration
     static class ControladorDeFalloConfig {
 
@@ -94,7 +97,7 @@ class ManejadorDeErroresTests {
 
     @Test
     void conflictoDevuelveProblemDetailConElMotivo() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota", admin.id()));
         horarios.save(new Horario(negocio.getId(), (short) 1, LocalTime.of(9, 0), LocalTime.of(13, 0)));
 
         mockMvc.perform(post("/negocios/" + negocio.getId() + "/horarios")

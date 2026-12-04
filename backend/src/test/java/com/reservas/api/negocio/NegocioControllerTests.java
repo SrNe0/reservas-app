@@ -28,6 +28,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class NegocioControllerTests {
 
     @Autowired
+    private AutenticacionDePrueba.Administrador admin;
+
+    @Autowired
     private MockMvc mockMvc;
 
     @Autowired
@@ -73,8 +76,8 @@ class NegocioControllerTests {
 
     @Test
     void listarDevuelveLosNegociosCreados() throws Exception {
-        repositorio.save(new Negocio("Barbería", null, "UTC"));
-        repositorio.save(new Negocio("Consultorio", null, "UTC"));
+        repositorio.save(new Negocio("Barbería", null, "UTC", admin.id()));
+        repositorio.save(new Negocio("Consultorio", null, "UTC", admin.id()));
 
         mockMvc.perform(get("/negocios"))
                 .andExpect(status().isOk())
@@ -89,7 +92,7 @@ class NegocioControllerTests {
 
     @Test
     void actualizarCambiaLosDatos() throws Exception {
-        Negocio negocio = repositorio.save(new Negocio("Nombre viejo", null, "UTC"));
+        Negocio negocio = repositorio.save(new Negocio("Nombre viejo", null, "UTC", admin.id()));
 
         mockMvc.perform(put("/negocios/" + negocio.getId())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -103,7 +106,7 @@ class NegocioControllerTests {
 
     @Test
     void eliminarDevuelve204YDespuesElNegocioNoExiste() throws Exception {
-        Negocio negocio = repositorio.save(new Negocio("Temporal", null, "UTC"));
+        Negocio negocio = repositorio.save(new Negocio("Temporal", null, "UTC", admin.id()));
 
         mockMvc.perform(delete("/negocios/" + negocio.getId()))
                 .andExpect(status().isNoContent());
@@ -113,7 +116,7 @@ class NegocioControllerTests {
 
     @Test
     void eliminarUnNegocioConServiciosDevuelve409() throws Exception {
-        Negocio negocio = repositorio.saveAndFlush(new Negocio("Con servicios", null, "UTC"));
+        Negocio negocio = repositorio.saveAndFlush(new Negocio("Con servicios", null, "UTC", admin.id()));
         jdbc.update("INSERT INTO servicio (negocio_id, nombre, duracion_min, precio) VALUES (?, 'Corte', 30, 10.00)",
                 negocio.getId());
 

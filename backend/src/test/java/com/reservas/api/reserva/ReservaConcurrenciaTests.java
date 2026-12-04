@@ -51,6 +51,9 @@ class ReservaConcurrenciaTests {
     private static final int HILOS_REPROGRAMAR = 10;
     private static final short LUNES = 1;
 
+    @Autowired
+    private AutenticacionDePrueba.Administrador admin;
+
     @TestConfiguration
     static class RelojFijo {
 
@@ -94,7 +97,7 @@ class ReservaConcurrenciaTests {
 
     @Test
     void cincuentaSolicitudesSimultaneasAlMismoTurnoCreanUnaSolaReserva() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota", admin.id()));
         Recurso recurso = recursos.save(new Recurso(negocio.getId(), "Sillón 1", true));
         Servicio servicio = servicios.save(new Servicio(
                 negocio.getId(), "Corte", 60, new BigDecimal("25.00"), true));
@@ -153,7 +156,7 @@ class ReservaConcurrenciaTests {
 
     @Test
     void diezReprogramacionesSimultaneasAlMismoTurnoMuevenUnaSolaReserva() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "America/Bogota", admin.id()));
         Recurso recurso = recursos.save(new Recurso(negocio.getId(), "Sillón 1", true));
         Servicio servicio = servicios.save(new Servicio(
                 negocio.getId(), "Corte", 60, new BigDecimal("25.00"), true));
@@ -166,7 +169,7 @@ class ReservaConcurrenciaTests {
             Instant inicio = base.plus(Duration.ofHours(i));
             creadas.add(reservas.save(new Reserva(
                     negocio.getId(), servicio.getId(), recurso.getId(),
-                    inicio, inicio.plus(Duration.ofMinutes(60)), servicio.getPrecio())));
+                    inicio, inicio.plus(Duration.ofMinutes(60)), servicio.getPrecio(), admin.id())));
         }
 
         // Turno destino libre: lunes a las 19:00 locales (2026-11-03T00:00:00Z)

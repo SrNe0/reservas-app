@@ -30,6 +30,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RecursoControllerTests {
 
     @Autowired
+    private AutenticacionDePrueba.Administrador admin;
+
+    @Autowired
     private MockMvc mockMvc;
 
     @Autowired
@@ -43,7 +46,7 @@ class RecursoControllerTests {
 
     @Test
     void crearDevuelve201ConLocationYQuedaActivoPorDefecto() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC", admin.id()));
 
         mockMvc.perform(post("/negocios/" + negocio.getId() + "/recursos")
                    .contentType(MediaType.APPLICATION_JSON)
@@ -60,7 +63,7 @@ class RecursoControllerTests {
 
     @Test
     void crearConNombreEnBlancoDevuelve400() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC", admin.id()));
 
         mockMvc.perform(post("/negocios/" + negocio.getId() + "/recursos")
                    .contentType(MediaType.APPLICATION_JSON)
@@ -82,8 +85,8 @@ class RecursoControllerTests {
 
     @Test
     void listarDevuelveSoloLosRecursosDelNegocio() throws Exception {
-        Negocio a = negocios.save(new Negocio("Barbería A", null, "UTC"));
-        Negocio b = negocios.save(new Negocio("Cancha B", null, "UTC"));
+        Negocio a = negocios.save(new Negocio("Barbería A", null, "UTC", admin.id()));
+        Negocio b = negocios.save(new Negocio("Cancha B", null, "UTC", admin.id()));
         recursos.save(new Recurso(a.getId(), "Sillón 1", true));
         recursos.save(new Recurso(a.getId(), "Sillón 2", true));
         recursos.save(new Recurso(b.getId(), "Cancha Norte", true));
@@ -95,8 +98,8 @@ class RecursoControllerTests {
 
     @Test
     void unRecursoDeOtroNegocioSeComportaComoSiNoExistiera() throws Exception {
-        Negocio a = negocios.save(new Negocio("Barbería A", null, "UTC"));
-        Negocio b = negocios.save(new Negocio("Cancha B", null, "UTC"));
+        Negocio a = negocios.save(new Negocio("Barbería A", null, "UTC", admin.id()));
+        Negocio b = negocios.save(new Negocio("Cancha B", null, "UTC", admin.id()));
         Recurso deB = recursos.save(new Recurso(b.getId(), "Cancha Norte", true));
 
         // Leer, editar y borrar el recurso de B con la URL del negocio A: todo debe dar 404
@@ -114,7 +117,7 @@ class RecursoControllerTests {
 
     @Test
     void actualizarCambiaLosDatos() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC", admin.id()));
         Recurso recurso = recursos.save(new Recurso(negocio.getId(), "Sillón 1", true));
 
         mockMvc.perform(put("/negocios/" + negocio.getId() + "/recursos/" + recurso.getId())
@@ -129,7 +132,7 @@ class RecursoControllerTests {
 
     @Test
     void actualizarSinActivoDevuelve400() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC", admin.id()));
         Recurso recurso = recursos.save(new Recurso(negocio.getId(), "Sillón 1", false));
 
         mockMvc.perform(put("/negocios/" + negocio.getId() + "/recursos/" + recurso.getId())
@@ -142,7 +145,7 @@ class RecursoControllerTests {
 
     @Test
     void eliminarDevuelve204() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC", admin.id()));
         Recurso recurso = recursos.save(new Recurso(negocio.getId(), "Sillón 1", true));
 
         mockMvc.perform(delete("/negocios/" + negocio.getId() + "/recursos/" + recurso.getId()))
@@ -153,13 +156,13 @@ class RecursoControllerTests {
 
     @Test
     void eliminarUnRecursoConReservasDevuelve409() throws Exception {
-        Negocio negocio = negocios.saveAndFlush(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.saveAndFlush(new Negocio("Barbería", null, "UTC", admin.id()));
         Recurso recurso = recursos.saveAndFlush(new Recurso(negocio.getId(), "Sillón 1", true));
         Long servicioId = jdbc.queryForObject(
             "INSERT INTO servicio (negocio_id, nombre, duracion_min, precio) VALUES (?, 'Corte', 30, 10.00) RETURNING id",
             Long.class, negocio.getId());
-        jdbc.update("INSERT INTO reserva (negocio_id, servicio_id, recurso_id, inicio, fin, precio) "
-                + "VALUES (?, ?, ?, '2030-01-01 10:00+00', '2030-01-01 10:30+00', 10.00)",
+        jdbc.update("INSERT INTO reserva (cliente_id, negocio_id, servicio_id, recurso_id, inicio, fin, precio) "
+                + "VALUES ((SELECT min(id) FROM usuario), ?, ?, ?, '2030-01-01 10:00+00', '2030-01-01 10:30+00', 10.00)",
             negocio.getId(), servicioId, recurso.getId());
 
         mockMvc.perform(delete("/negocios/" + negocio.getId() + "/recursos/" + recurso.getId()))

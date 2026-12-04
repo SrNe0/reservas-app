@@ -1,5 +1,6 @@
 package com.reservas.api.negocio;
 
+import com.reservas.api.auth.DatosDelToken;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -25,8 +26,7 @@ public class Negocio {
 
     private String descripcion;
 
-    // Acepta nulos hasta la Etapa 3, cuando existan los usuarios
-    @Column(name = "propietario_id")
+    @Column(name = "propietario_id", nullable = false, updatable = false)
     private Long propietarioId;
 
     @Column(name = "zona_horaria", nullable = false)
@@ -40,10 +40,16 @@ public class Negocio {
     protected Negocio() {
     }
 
-    public Negocio(String nombre, String descripcion, String zonaHoraria) {
+    public Negocio(String nombre, String descripcion, String zonaHoraria, Long propietarioId) {
         this.nombre = nombre;
         this.descripcion = descripcion;
         this.zonaHoraria = zonaHoraria;
+        this.propietarioId = propietarioId;
+    }
+
+    /** El propietario gestiona su negocio; un ADMIN, cualquiera. */
+    public boolean loGestiona(DatosDelToken quien) {
+        return quien.esAdmin() || propietarioId.equals(quien.usuarioId());
     }
 
     public void actualizar(String nombre, String descripcion, String zonaHoraria) {

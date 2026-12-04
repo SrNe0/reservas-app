@@ -31,6 +31,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class HorarioControllerTests {
 
     @Autowired
+    private AutenticacionDePrueba.Administrador admin;
+
+    @Autowired
     private MockMvc mockMvc;
 
     @Autowired
@@ -41,7 +44,7 @@ class HorarioControllerTests {
 
     @Test
     void crearDevuelve201ConLocation() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC", admin.id()));
 
         mockMvc.perform(post("/negocios/" + negocio.getId() + "/horarios")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -69,7 +72,7 @@ class HorarioControllerTests {
 
     @Test
     void crearConCierreAnteriorOIgualAAperturaDevuelve400() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC", admin.id()));
 
         mockMvc.perform(post("/negocios/" + negocio.getId() + "/horarios")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -88,7 +91,7 @@ class HorarioControllerTests {
 
     @Test
     void crearConDiaSemanaInvalidoDevuelve400() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC", admin.id()));
 
         mockMvc.perform(post("/negocios/" + negocio.getId() + "/horarios")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -100,8 +103,8 @@ class HorarioControllerTests {
 
     @Test
     void listarDevuelveSoloLosHorariosDelNegocio() throws Exception {
-        Negocio a = negocios.save(new Negocio("Barbería A", null, "UTC"));
-        Negocio b = negocios.save(new Negocio("Cancha B", null, "UTC"));
+        Negocio a = negocios.save(new Negocio("Barbería A", null, "UTC", admin.id()));
+        Negocio b = negocios.save(new Negocio("Cancha B", null, "UTC", admin.id()));
         horarios.save(nuevo(a, 1, "09:00", "13:00"));
         horarios.save(nuevo(a, 2, "09:00", "13:00"));
         horarios.save(nuevo(b, 1, "09:00", "13:00"));
@@ -113,7 +116,7 @@ class HorarioControllerTests {
 
     @Test
     void permiteHorarioPartidoYTurnosAdyacentesElMismoDia() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC", admin.id()));
         horarios.save(nuevo(negocio, 1, "09:00", "13:00"));
 
         mockMvc.perform(post("/negocios/" + negocio.getId() + "/horarios")
@@ -133,7 +136,7 @@ class HorarioControllerTests {
 
     @Test
     void crearHorarioSolapadoEnElMismoDiaDevuelve409() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC", admin.id()));
         horarios.save(nuevo(negocio, 1, "09:00", "13:00"));
 
         mockMvc.perform(post("/negocios/" + negocio.getId() + "/horarios")
@@ -146,7 +149,7 @@ class HorarioControllerTests {
 
     @Test
     void actualizarUnHorarioNoChocaConsigoMismoPeroSiConOtro() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC", admin.id()));
         Horario manana = horarios.save(nuevo(negocio, 1, "09:00", "13:00"));
         horarios.save(nuevo(negocio, 1, "15:00", "19:00"));
 
@@ -168,8 +171,8 @@ class HorarioControllerTests {
 
     @Test
     void unHorarioDeOtroNegocioSeComportaComoSiNoExistiera() throws Exception {
-        Negocio a = negocios.save(new Negocio("Barbería A", null, "UTC"));
-        Negocio b = negocios.save(new Negocio("Cancha B", null, "UTC"));
+        Negocio a = negocios.save(new Negocio("Barbería A", null, "UTC", admin.id()));
+        Negocio b = negocios.save(new Negocio("Cancha B", null, "UTC", admin.id()));
         Horario deB = horarios.save(nuevo(b, 1, "09:00", "13:00"));
 
         mockMvc.perform(get("/negocios/" + a.getId() + "/horarios/" + deB.getId()))
@@ -186,7 +189,7 @@ class HorarioControllerTests {
 
     @Test
     void eliminarDevuelve204() throws Exception {
-        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC"));
+        Negocio negocio = negocios.save(new Negocio("Barbería", null, "UTC", admin.id()));
         Horario horario = horarios.save(nuevo(negocio, 1, "09:00", "13:00"));
 
         mockMvc.perform(delete("/negocios/" + negocio.getId() + "/horarios/" + horario.getId()))

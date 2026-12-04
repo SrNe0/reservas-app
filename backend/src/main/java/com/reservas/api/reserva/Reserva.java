@@ -31,6 +31,9 @@ public class Reserva {
     @Column(name = "recurso_id", nullable = false)
     private Long recursoId;
 
+    @Column(name = "cliente_id", nullable = false, updatable = false)
+    private Long clienteId;
+
     @Column(nullable = false)
     private Instant inicio;
 
@@ -53,13 +56,14 @@ public class Reserva {
     }
 
     public Reserva(Long negocioId, Long servicioId, Long recursoId, Instant inicio, Instant fin,
-                   BigDecimal precio) {
+                   BigDecimal precio, Long clienteId) {
         this.negocioId = negocioId;
         this.servicioId = servicioId;
         this.recursoId = recursoId;
         this.inicio = inicio;
         this.fin = fin;
         this.precio = precio;
+        this.clienteId = clienteId;
         this.estado = EstadoReserva.CONFIRMADA;
     }
 
@@ -87,6 +91,10 @@ public class Reserva {
 
     public Long getRecursoId() {
         return recursoId;
+    }
+
+    public Long getClienteId() {
+        return clienteId;
     }
 
     public Instant getInicio() {

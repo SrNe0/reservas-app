@@ -1,5 +1,6 @@
 package com.reservas.api.negocio;
 
+import com.reservas.api.auth.DatosDelToken;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -13,15 +14,17 @@ import java.util.List;
 public class NegocioService {
 
     private final NegocioRepository repositorio;
+    private final AccesoANegocios acceso;
 
-    public NegocioService(NegocioRepository repositorio) {
+    public NegocioService(NegocioRepository repositorio, AccesoANegocios acceso) {
         this.repositorio = repositorio;
+        this.acceso = acceso;
     }
 
     @Transactional
-    public NegocioResponse crear(NegocioRequest datos) {
+    public NegocioResponse crear(NegocioRequest datos, DatosDelToken quien) {
         validarZonaHoraria(datos.zonaHoraria());
-        Negocio negocio = new Negocio(datos.nombre(), datos.descripcion(), datos.zonaHoraria());
+        Negocio negocio = new Negocio(datos.nombre(), datos.descripcion(), datos.zonaHoraria(), quien.usuarioId());
         return NegocioResponse.de(repositorio.save(negocio));
     }
 
@@ -36,16 +39,16 @@ public class NegocioService {
     }
 
     @Transactional
-    public NegocioResponse actualizar(Long id, NegocioRequest datos) {
+    public NegocioResponse actualizar(Long id, NegocioRequest datos, DatosDelToken quien) {
+        Negocio negocio = acceso.exigirGestion(id, quien);
         validarZonaHoraria(datos.zonaHoraria());
-        Negocio negocio = buscar(id);
         negocio.actualizar(datos.nombre(), datos.descripcion(), datos.zonaHoraria());
         return NegocioResponse.de(negocio);
     }
 
     @Transactional
-    public void eliminar(Long id) {
-        Negocio negocio = buscar(id);
+    public void eliminar(Long id, DatosDelToken quien) {
+        Negocio negocio = acceso.exigirGestion(id, quien);
         try {
             repositorio.delete(negocio);
             // flush fuerza el DELETE ahora para que la base rechace si tiene datos asociados

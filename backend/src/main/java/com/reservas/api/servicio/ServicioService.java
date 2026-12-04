@@ -1,5 +1,7 @@
 package com.reservas.api.servicio;
 
+import com.reservas.api.auth.DatosDelToken;
+import com.reservas.api.negocio.AccesoANegocios;
 import com.reservas.api.negocio.NegocioRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -14,15 +16,17 @@ public class ServicioService {
 
     private final ServicioRepository repositorio;
     private final NegocioRepository negocios;
+    private final AccesoANegocios acceso;
 
-    public ServicioService(ServicioRepository repositorio, NegocioRepository negocios) {
+    public ServicioService(ServicioRepository repositorio, NegocioRepository negocios, AccesoANegocios acceso) {
         this.repositorio = repositorio;
         this.negocios = negocios;
+        this.acceso = acceso;
     }
 
     @Transactional
-    public ServicioResponse crear(Long negocioId, ServicioRequest datos) {
-        verificarNegocio(negocioId);
+    public ServicioResponse crear(Long negocioId, ServicioRequest datos, DatosDelToken quien) {
+        acceso.exigirGestion(negocioId, quien);
         Servicio servicio = new Servicio(negocioId, datos.nombre(), datos.duracionMin(),
                 datos.precio(), estaActivo(datos));
         return ServicioResponse.de(repositorio.save(servicio));
@@ -40,14 +44,16 @@ public class ServicioService {
     }
 
     @Transactional
-    public ServicioResponse actualizar(Long negocioId, Long id, ServicioActualizarRequest datos) {
+    public ServicioResponse actualizar(Long negocioId, Long id, ServicioActualizarRequest datos, DatosDelToken quien) {
+        acceso.exigirGestion(negocioId, quien);
         Servicio servicio = buscar(negocioId, id);
         servicio.actualizar(datos.nombre(), datos.duracionMin(), datos.precio(), datos.activo());
         return ServicioResponse.de(servicio);
     }
 
     @Transactional
-    public void eliminar(Long negocioId, Long id) {
+    public void eliminar(Long negocioId, Long id, DatosDelToken quien) {
+        acceso.exigirGestion(negocioId, quien);
         Servicio servicio = buscar(negocioId, id);
         try {
             repositorio.delete(servicio);

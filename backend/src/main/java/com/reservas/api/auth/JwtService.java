@@ -42,6 +42,8 @@ public class JwtService {
         // El parser usa nuestro reloj para decidir si el token caducó (así se puede probar con un reloj fijo)
         this.parser = Jwts.parser()
                 .verifyWith(clave)
+                // Solo el algoritmo con el que emitimos: con una clave larga se aceptarían también HS384 y HS512
+                .sig().remove(Jwts.SIG.HS384).remove(Jwts.SIG.HS512).and()
                 .clock(() -> Date.from(reloj.instant()))
                 .build();
     }

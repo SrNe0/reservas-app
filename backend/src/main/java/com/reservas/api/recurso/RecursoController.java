@@ -1,5 +1,7 @@
 package com.reservas.api.recurso;
 
+import com.reservas.api.auth.OpenApiConfig;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -27,6 +29,7 @@ public class RecursoController {
         this.servicio = servicio;
     }
 
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
     @PostMapping
     public ResponseEntity<RecursoResponse> crear(@PathVariable Long negocioId, @Valid @RequestBody RecursoRequest datos) {
         RecursoResponse creado = servicio.crear(negocioId, datos);
@@ -44,12 +47,14 @@ public class RecursoController {
         return servicio.obtener(negocioId, id);
     }
 
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
     @PutMapping("/{id}")
     public RecursoResponse actualizar(@PathVariable Long negocioId, @PathVariable Long id,
                                       @Valid @RequestBody RecursoActualizarRequest datos) {
         return servicio.actualizar(negocioId, id, datos);
     }
 
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(@PathVariable Long negocioId, @PathVariable Long id) {
         servicio.eliminar(negocioId, id);

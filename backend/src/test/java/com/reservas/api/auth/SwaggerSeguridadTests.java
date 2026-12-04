@@ -30,4 +30,16 @@ class SwaggerSeguridadTests {
                 .andExpect(jsonPath("$.paths['/auth/login'].post").exists());
     }
 
+    @Test
+    void soloLasOperacionesProtegidasPidenElToken() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/negocios'].post.security[0].bearerAuth").exists())
+                .andExpect(jsonPath("$.paths['/negocios'].get.security").doesNotExist())
+                .andExpect(jsonPath("$.paths['/negocios/{negocioId}/servicios/{id}'].delete.security[0].bearerAuth").exists())
+                .andExpect(jsonPath("$.paths['/negocios/{negocioId}/reservas'].get.security[0].bearerAuth").exists())
+                .andExpect(jsonPath("$.paths['/negocios/{negocioId}/recursos/{recursoId}/disponibilidad'].get.security")
+                        .doesNotExist())
+                .andExpect(jsonPath("$.paths['/auth/login'].post.security").doesNotExist());
+    }
+
 }

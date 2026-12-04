@@ -5,6 +5,7 @@ import com.reservas.api.usuario.Usuario;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.UnsupportedJwtException;
+import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.SignatureException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -109,6 +110,21 @@ class JwtServiceTests {
         assertThatThrownBy(() -> servicio.validar(tokenSinFirma))
                 .isInstanceOf(TokenInvalidoException.class)
                 .hasCauseInstanceOf(UnsupportedJwtException.class);
+    }
+
+    @Test
+    void unTokenFirmadoConLaClaveBuenaPeroOtroAlgoritmoEsRechazado() {
+        // Clave de 64 bytes: lo bastante larga para que HS512 también sea posible
+        String claveLarga = SECRETO + SECRETO;
+        JwtService conClaveLarga = new JwtService(claveLarga, 15, reloj);
+        String hs512 = Jwts.builder()
+                .subject("1")
+                .claim("rol", "ADMIN")
+                .signWith(Keys.hmacShaKeyFor(claveLarga.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS512)
+                .compact();
+
+        assertThatThrownBy(() -> conClaveLarga.validar(hs512))
+                .isInstanceOf(TokenInvalidoException.class);
     }
 
     @ParameterizedTest

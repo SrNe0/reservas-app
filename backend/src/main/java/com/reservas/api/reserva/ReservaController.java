@@ -1,5 +1,7 @@
 package com.reservas.api.reserva;
 
+import com.reservas.api.auth.OpenApiConfig;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -27,6 +29,7 @@ public class ReservaController {
         this.servicio = servicio;
     }
 
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
     @PostMapping
     @Operation(summary = "Crea una reserva",
             description = "El inicio debe ser uno de los turnos que ofrece la disponibilidad. "
@@ -40,6 +43,7 @@ public class ReservaController {
         return ResponseEntity.created(ubicacion).body(creada);
     }
 
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
     @PostMapping("/{id}/cancelar")
     @Operation(summary = "Cancela una reserva",
             description = "Solo con al menos 2 horas de antelación respecto al inicio. "
@@ -48,6 +52,7 @@ public class ReservaController {
         return servicio.cancelar(negocioId, id);
     }
 
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
     @PostMapping("/{id}/reprogramar")
     @Operation(summary = "Mueve una reserva a otro turno",
             description = "Del mismo recurso o de otro (recursoId opcional). El nuevo inicio debe ser un turno "
@@ -58,6 +63,7 @@ public class ReservaController {
         return servicio.reprogramar(negocioId, id, datos);
     }
 
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
     @GetMapping
     @Operation(summary = "Lista las reservas del negocio ordenadas por inicio; opcionalmente de un recurso")
     public List<ReservaResponse> listar(@PathVariable Long negocioId,
@@ -65,6 +71,7 @@ public class ReservaController {
         return servicio.listar(negocioId, recursoId);
     }
 
+    @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
     @GetMapping("/{id}")
     public ReservaResponse obtener(@PathVariable Long negocioId, @PathVariable Long id) {
         return servicio.obtener(negocioId, id);

@@ -1,5 +1,6 @@
 package com.reservas.api.disponibilidad;
 
+import com.reservas.api.AutenticacionDePrueba;
 import com.reservas.api.TestcontainersConfiguration;
 import com.reservas.api.horario.Horario;
 import com.reservas.api.horario.HorarioRepository;
@@ -37,7 +38,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // Bogotá es UTC-5 todo el año, así que 09:00 locales son las 14:00 UTC.
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, DisponibilidadControllerTests.RelojFijo.class})
+@Import({TestcontainersConfiguration.class,
+        DisponibilidadControllerTests.RelojFijo.class,
+        AutenticacionDePrueba.ComoAdmin.class})
 @Transactional
 class DisponibilidadControllerTests {
 

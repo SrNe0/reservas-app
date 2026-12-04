@@ -1,5 +1,6 @@
 package com.reservas.api.errores;
 
+import com.reservas.api.AutenticacionDePrueba;
 import com.reservas.api.TestcontainersConfiguration;
 import com.reservas.api.horario.Horario;
 import com.reservas.api.horario.HorarioRepository;
@@ -33,7 +34,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, ManejadorDeErroresTests.ControladorDeFalloConfig.class})
+@Import({TestcontainersConfiguration.class,
+        ManejadorDeErroresTests.ControladorDeFalloConfig.class,
+        AutenticacionDePrueba.ComoAdmin.class})
 @Transactional
 class ManejadorDeErroresTests {
 
@@ -50,11 +53,24 @@ class ManejadorDeErroresTests {
     @RestController
     static class ControladorDeFallo {
 
+        @GetMapping("/pruebas/sin-permiso")
+        void sinPermiso() {
+            throw new org.springframework.security.access.AccessDeniedException("detalle interno");
+        }
+
         @GetMapping("/pruebas/fallo-interno")
         void fallar() {
             throw new IllegalStateException("Error SQL: password=secreto en jdbc:postgresql://db:5432");
         }
 
+    }
+
+    @Test
+    void unAccesoDenegadoResponde403YNo500() throws Exception {
+        mockMvc.perform(get("/pruebas/sin-permiso"))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(content().string(not(containsString("detalle interno"))));
     }
 
     @Autowired

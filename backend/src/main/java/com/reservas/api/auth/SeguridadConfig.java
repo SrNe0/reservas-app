@@ -16,7 +16,8 @@ public class SeguridadConfig {
      * lo exige todavía. Cada ruta se irá cerrando por rol más adelante (#32).
      */
     @Bean
-    SecurityFilterChain cadenaDeFiltros(HttpSecurity http, JwtService jwt) throws Exception {
+    SecurityFilterChain cadenaDeFiltros(HttpSecurity http, JwtService jwt,
+                                        RespuestasDeSeguridad respuestas) throws Exception {
         return http
                 // Sin sesión en el servidor: cada petición trae su token
                 .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -25,6 +26,9 @@ public class SeguridadConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
+                .exceptionHandling(errores -> errores
+                        .authenticationEntryPoint(respuestas)
+                        .accessDeniedHandler(respuestas))
                 .authorizeHttpRequests(rutas -> rutas.anyRequest().permitAll())
                 // No es un @Component a propósito: así Spring no lo registra además como filtro suelto
                 .addFilterBefore(new JwtAuthenticationFilter(jwt), UsernamePasswordAuthenticationFilter.class)

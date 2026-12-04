@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Token bucket en memoria: cada clave tiene un cubo con tantas fichas como peticiones admite por
@@ -24,7 +25,7 @@ public class LimitadorDePeticiones {
     private final long capacidad;
     private final Clock reloj;
     private final Map<String, Cubo> cubos = new ConcurrentHashMap<>();
-    private volatile Instant ultimaLimpieza;
+    private final AtomicReference<Instant> ultimaLimpieza;
 
     public LimitadorDePeticiones(int porMinuto, Clock reloj) {
         if (porMinuto < 1) {
@@ -33,7 +34,7 @@ public class LimitadorDePeticiones {
         this.coste = VENTANA.toNanos() / porMinuto;
         this.capacidad = coste * porMinuto;
         this.reloj = reloj;
-        this.ultimaLimpieza = reloj.instant();
+        this.ultimaLimpieza = new AtomicReference<>(reloj.instant());
     }
 
     /** Gasta una ficha. Vacío si la petición pasa; si no, cuánto falta para que haya una disponible. */
@@ -71,10 +72,14 @@ public class LimitadorDePeticiones {
 
     // Tras un minuto sin uso un cubo vuelve a estar lleno, así que olvidarlo no cambia nada
     private void limpiarInactivos(Instant ahora) {
-        if (Duration.between(ultimaLimpieza, ahora).compareTo(VENTANA) < 0) {
+        Instant anterior = ultimaLimpieza.get();
+        if (Duration.between(anterior, ahora).compareTo(VENTANA) < 0) {
             return;
         }
-        ultimaLimpieza = ahora;
+        // Solo el hilo que gana el compareAndSet hace el barrido; los demás siguen sin esperar
+        if (!ultimaLimpieza.compareAndSet(anterior, ahora)) {
+            return;
+        }
         cubos.values().removeIf(cubo -> Duration.between(cubo.actualizado(), ahora).compareTo(VENTANA) >= 0);
     }
 

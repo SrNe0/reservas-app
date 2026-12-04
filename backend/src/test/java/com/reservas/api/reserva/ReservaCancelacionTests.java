@@ -45,6 +45,9 @@ class ReservaCancelacionTests {
 
     private static final short LUNES = 1;
 
+    @Autowired
+    private AutenticacionDePrueba.Administrador admin;
+
     @TestConfiguration
     static class RelojFijo {
 
@@ -138,7 +141,7 @@ class ReservaCancelacionTests {
     @Test
     void cancelarUnaReservaDeOtroNegocioDevuelve404() throws Exception {
         Escenario a = prepararEscenario();
-        Negocio b = negocios.save(new Negocio("Cancha B", null, "America/Bogota"));
+        Negocio b = negocios.save(new Negocio("Cancha B", null, "America/Bogota", admin.id()));
         Reserva reservaDeA = guardarReserva(a, "2026-11-02T14:00:00Z", "2026-11-02T15:00:00Z");
 
         mockMvc.perform(cancelar(b, reservaDeA))
@@ -213,7 +216,7 @@ class ReservaCancelacionTests {
     @Test
     void reprogramarARecursoDeOtroNegocioDevuelve404() throws Exception {
         Escenario a = prepararEscenario();
-        Negocio b = negocios.save(new Negocio("Cancha B", null, "America/Bogota"));
+        Negocio b = negocios.save(new Negocio("Cancha B", null, "America/Bogota", admin.id()));
         Recurso recursoDeB = recursos.save(new Recurso(b.getId(), "Cancha 1", true));
         Reserva reservaDeA = guardarReserva(a, "2026-11-02T14:00:00Z", "2026-11-02T15:00:00Z");
 
@@ -222,7 +225,7 @@ class ReservaCancelacionTests {
     }
 
     private Escenario prepararEscenario() {
-        Negocio negocio = negocios.saveAndFlush(new Negocio("Barbería", null, "America/Bogota"));
+        Negocio negocio = negocios.saveAndFlush(new Negocio("Barbería", null, "America/Bogota", admin.id()));
         Recurso recurso = recursos.saveAndFlush(new Recurso(negocio.getId(), "Sillón 1", true));
         Servicio servicio = servicios.saveAndFlush(new Servicio(
                 negocio.getId(), "Corte", 60, new BigDecimal("25.00"), true));
@@ -233,7 +236,7 @@ class ReservaCancelacionTests {
     private Reserva guardarReserva(Escenario e, String inicio, String fin) {
         return reservas.saveAndFlush(new Reserva(
                 e.negocio.getId(), e.servicio.getId(), e.recurso.getId(),
-                Instant.parse(inicio), Instant.parse(fin), e.servicio.getPrecio()));
+                Instant.parse(inicio), Instant.parse(fin), e.servicio.getPrecio(), admin.id()));
     }
 
     private MockHttpServletRequestBuilder cancelar(Negocio negocio, Reserva reserva) {

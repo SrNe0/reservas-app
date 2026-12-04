@@ -1,5 +1,6 @@
 package com.reservas.api.reserva;
 
+import com.reservas.api.auth.DatosDelToken;
 import com.reservas.api.disponibilidad.DisponibilidadService;
 import com.reservas.api.disponibilidad.Tramo;
 import com.reservas.api.negocio.Negocio;
@@ -49,7 +50,7 @@ public class ReservaService {
     }
 
     @Transactional
-    public ReservaResponse crear(Long negocioId, ReservaRequest datos) {
+    public ReservaResponse crear(Long negocioId, ReservaRequest datos, DatosDelToken quien) {
         Negocio negocio = negocios.findById(negocioId).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe el negocio " + negocioId));
         Recurso recurso = recursos.buscarBloqueandoParaReservar(datos.recursoId(), negocioId).orElseThrow(() ->
@@ -67,7 +68,7 @@ public class ReservaService {
         verificarTurno(negocio, recurso, servicio, new Tramo(datos.inicio(), fin), null);
 
         Reserva reserva = new Reserva(negocioId, servicio.getId(), recurso.getId(),
-                datos.inicio(), fin, servicio.getPrecio());
+                datos.inicio(), fin, servicio.getPrecio(), quien.usuarioId());
         try {
             return ReservaResponse.de(repositorio.save(reserva));
         } catch (DataIntegrityViolationException e) {

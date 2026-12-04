@@ -124,9 +124,9 @@ class EsquemaTests {
         long negocio = crearNegocio("Barbería");
         long servicio = crearServicio(negocio);
         long recurso = crearRecurso(negocio);
-        jdbc.update("INSERT INTO reserva (negocio_id, servicio_id, recurso_id, inicio, fin, precio, estado) "
-                        + "VALUES (?, ?, ?, '2030-01-01 10:00+00', '2030-01-01 11:00+00', 10.00, 'CANCELADA')",
-                negocio, servicio, recurso);
+        jdbc.update("INSERT INTO reserva (negocio_id, servicio_id, recurso_id, inicio, fin, precio, estado, cliente_id) "
+                        + "VALUES (?, ?, ?, '2030-01-01 10:00+00', '2030-01-01 11:00+00', 10.00, 'CANCELADA', ?)",
+                negocio, servicio, recurso, usuarioDePrueba());
 
         insertarReserva(negocio, servicio, recurso, "2030-01-01 10:00+00", "2030-01-01 11:00+00");
 
@@ -137,7 +137,15 @@ class EsquemaTests {
 
     private long crearNegocio(String nombre) {
         return insertarYObtenerId(
-                "INSERT INTO negocio (nombre, zona_horaria) VALUES (?, 'UTC') RETURNING id", nombre);
+                "INSERT INTO negocio (nombre, zona_horaria, propietario_id) VALUES (?, 'UTC', ?) RETURNING id",
+                nombre, usuarioDePrueba());
+    }
+
+    // Dueño y cliente de los datos de prueba: se crea la primera vez y después se reutiliza
+    private long usuarioDePrueba() {
+        return insertarYObtenerId("INSERT INTO usuario (email, password_hash, nombre, rol) "
+                + "VALUES ('duenio@ejemplo.com', 'hash', 'Dueño', 'NEGOCIO') "
+                + "ON CONFLICT ((lower(email))) DO UPDATE SET nombre = EXCLUDED.nombre RETURNING id");
     }
 
     private long crearServicio(long negocioId) {
@@ -167,9 +175,9 @@ class EsquemaTests {
     }
 
     private void insertarReserva(long negocioId, long servicioId, long recursoId, String inicio, String fin) {
-        jdbc.update("INSERT INTO reserva (negocio_id, servicio_id, recurso_id, inicio, fin, precio) "
-                        + "VALUES (?, ?, ?, ?::timestamptz, ?::timestamptz, 10.00)",
-                negocioId, servicioId, recursoId, inicio, fin);
+        jdbc.update("INSERT INTO reserva (negocio_id, servicio_id, recurso_id, inicio, fin, precio, cliente_id) "
+                        + "VALUES (?, ?, ?, ?::timestamptz, ?::timestamptz, 10.00, ?)",
+                negocioId, servicioId, recursoId, inicio, fin, usuarioDePrueba());
     }
 
 }

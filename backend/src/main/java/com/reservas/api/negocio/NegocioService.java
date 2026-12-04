@@ -1,5 +1,6 @@
 package com.reservas.api.negocio;
 
+import com.reservas.api.auth.DatosDelToken;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -19,9 +20,9 @@ public class NegocioService {
     }
 
     @Transactional
-    public NegocioResponse crear(NegocioRequest datos) {
+    public NegocioResponse crear(NegocioRequest datos, DatosDelToken quien) {
         validarZonaHoraria(datos.zonaHoraria());
-        Negocio negocio = new Negocio(datos.nombre(), datos.descripcion(), datos.zonaHoraria());
+        Negocio negocio = new Negocio(datos.nombre(), datos.descripcion(), datos.zonaHoraria(), quien.usuarioId());
         return NegocioResponse.de(repositorio.save(negocio));
     }
 

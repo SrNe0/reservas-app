@@ -1,5 +1,7 @@
 package com.reservas.api.auth;
 
+import com.reservas.api.usuario.Usuario;
+import com.reservas.api.usuario.UsuarioRepository;
 import com.reservas.api.AutenticacionDePrueba;
 import com.reservas.api.TestcontainersConfiguration;
 import com.reservas.api.usuario.Rol;
@@ -53,6 +55,9 @@ class PermisosPorRolTests {
     @Autowired
     private JwtService jwt;
 
+    @Autowired
+    private UsuarioRepository usuarios;
+
     @Test
     void crearNegocioSinTokenResponde401ConProblemDetailYCabeceraBearer() throws Exception {
         mockMvc.perform(post("/negocios")
@@ -78,8 +83,10 @@ class PermisosPorRolTests {
     @ParameterizedTest
     @EnumSource(value = Rol.class, names = {"NEGOCIO", "ADMIN"})
     void crearNegocioComoNegocioOAdminResponde201(Rol rol) throws Exception {
+        Usuario usuario = usuarios.save(new Usuario("crea@ejemplo.com", "hash", "Crea", rol));
+
         mockMvc.perform(post("/negocios")
-                        .header(HttpHeaders.AUTHORIZATION, AutenticacionDePrueba.bearer(jwt, rol))
+                        .header(HttpHeaders.AUTHORIZATION, AutenticacionDePrueba.bearer(jwt, usuario))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(NEGOCIO_VALIDO))
                 .andExpect(status().isCreated());

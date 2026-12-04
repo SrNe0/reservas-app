@@ -25,8 +25,7 @@ public class Negocio {
 
     private String descripcion;
 
-    // Acepta nulos hasta la Etapa 3, cuando existan los usuarios
-    @Column(name = "propietario_id")
+    @Column(name = "propietario_id", nullable = false, updatable = false)
     private Long propietarioId;
 
     @Column(name = "zona_horaria", nullable = false)
@@ -40,10 +39,11 @@ public class Negocio {
     protected Negocio() {
     }
 
-    public Negocio(String nombre, String descripcion, String zonaHoraria) {
+    public Negocio(String nombre, String descripcion, String zonaHoraria, Long propietarioId) {
         this.nombre = nombre;
         this.descripcion = descripcion;
         this.zonaHoraria = zonaHoraria;
+        this.propietarioId = propietarioId;
     }
 
     public void actualizar(String nombre, String descripcion, String zonaHoraria) {

@@ -6,8 +6,8 @@ import jakarta.validation.constraints.Size;
 
 public record RegistroRequest(
         @NotBlank @Email @Size(max = 254) String email,
-        // BCrypt solo usa los primeros 72 bytes de la contraseña: más largas no aportan seguridad
-        @NotBlank @Size(min = 8, max = 72) String password,
+        // BCrypt no admite más de 72 bytes, que no son lo mismo que 72 caracteres
+        @NotBlank @Size(min = 8) @MaximoBytesUtf8(72) String password,
         @NotBlank @Size(max = 120) String nombre,
         // Si no se envía, la cuenta es de CLIENTE
         TipoDeCuenta tipoDeCuenta

@@ -1,5 +1,6 @@
 package com.reservas.api.disponibilidad;
 
+import com.reservas.api.AutenticacionDePrueba;
 import com.reservas.api.TestcontainersConfiguration;
 import com.reservas.api.horario.Horario;
 import com.reservas.api.horario.HorarioRepository;
@@ -35,7 +36,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // (las 02:00-02:59 no existen). Antes del cambio rige UTC-5 y después UTC-4.
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, DisponibilidadCambioDeHoraTests.RelojFijo.class})
+@Import({TestcontainersConfiguration.class,
+        DisponibilidadCambioDeHoraTests.RelojFijo.class,
+        AutenticacionDePrueba.ComoAdmin.class})
 @Transactional
 class DisponibilidadCambioDeHoraTests {
 

@@ -1,5 +1,6 @@
 package com.reservas.api.horario;
 
+import com.reservas.api.AutenticacionDePrueba;
 import com.reservas.api.TestcontainersConfiguration;
 import com.reservas.api.negocio.Negocio;
 import com.reservas.api.negocio.NegocioRepository;
@@ -25,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, AutenticacionDePrueba.ComoAdmin.class})
 @Transactional
 class HorarioControllerTests {
 

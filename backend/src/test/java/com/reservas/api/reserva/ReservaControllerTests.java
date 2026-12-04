@@ -1,5 +1,6 @@
 package com.reservas.api.reserva;
 
+import com.reservas.api.AutenticacionDePrueba;
 import com.reservas.api.TestcontainersConfiguration;
 import com.reservas.api.horario.Horario;
 import com.reservas.api.horario.HorarioRepository;
@@ -41,7 +42,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // El lunes 2026-11-02 a las 09:00 locales equivale a 2026-11-02T14:00:00Z.
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, ReservaControllerTests.RelojFijo.class})
+@Import({TestcontainersConfiguration.class,
+        ReservaControllerTests.RelojFijo.class,
+        AutenticacionDePrueba.ComoAdmin.class})
 @Transactional
 class ReservaControllerTests {
 

@@ -1,5 +1,6 @@
 package com.reservas.api.reserva;
 
+import com.reservas.api.AutenticacionDePrueba;
 import com.reservas.api.TestcontainersConfiguration;
 import com.reservas.api.horario.Horario;
 import com.reservas.api.horario.HorarioRepository;
@@ -41,7 +42,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 // Sin @Transactional en la clase: cada hilo necesita su propia transacción real y ver los datos confirmados.
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, ReservaConcurrenciaTests.RelojFijo.class})
+@Import({TestcontainersConfiguration.class,
+        ReservaConcurrenciaTests.RelojFijo.class,
+        AutenticacionDePrueba.ComoAdmin.class})
 class ReservaConcurrenciaTests {
 
     private static final int HILOS = 50;

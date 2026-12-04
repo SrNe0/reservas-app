@@ -51,8 +51,9 @@ public class ReservaController {
     @Operation(summary = "Cancela una reserva",
             description = "Solo con al menos 2 horas de antelación respecto al inicio. "
                     + "409 si ya estaba cancelada o falta menos de ese tiempo.")
-    public ReservaResponse cancelar(@PathVariable Long negocioId, @PathVariable Long id) {
-        return servicio.cancelar(negocioId, id);
+    public ReservaResponse cancelar(@PathVariable Long negocioId, @PathVariable Long id,
+                                    @AuthenticationPrincipal DatosDelToken quien) {
+        return servicio.cancelar(negocioId, id, quien);
     }
 
     @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
@@ -62,8 +63,9 @@ public class ReservaController {
                     + "disponible y la reserva actual debe empezar en al menos 2 horas. "
                     + "400 si no es un turno posible; 409 si está ocupado o no se puede mover.")
     public ReservaResponse reprogramar(@PathVariable Long negocioId, @PathVariable Long id,
-                                       @Valid @RequestBody ReprogramarRequest datos) {
-        return servicio.reprogramar(negocioId, id, datos);
+                                       @Valid @RequestBody ReprogramarRequest datos,
+                                       @AuthenticationPrincipal DatosDelToken quien) {
+        return servicio.reprogramar(negocioId, id, datos, quien);
     }
 
     @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
@@ -77,8 +79,9 @@ public class ReservaController {
 
     @SecurityRequirement(name = OpenApiConfig.ESQUEMA_BEARER)
     @GetMapping("/{id}")
-    public ReservaResponse obtener(@PathVariable Long negocioId, @PathVariable Long id) {
-        return servicio.obtener(negocioId, id);
+    public ReservaResponse obtener(@PathVariable Long negocioId, @PathVariable Long id,
+                                   @AuthenticationPrincipal DatosDelToken quien) {
+        return servicio.obtener(negocioId, id, quien);
     }
 
 }

@@ -1,0 +1,110 @@
+# Decisiones de seguridad de la API
+
+Aquí explico qué protejo, de quién, cómo lo hago y qué alternativas descarté. Las garantías contra dobles reservas están aparte, en [concurrencia.md](concurrencia.md).
+
+## Modelo de amenazas
+
+| Qué protejo | De quién o de qué | Defensa principal |
+|---|---|---|
+| Contraseñas | Quien consiga una copia de la base | BCrypt con sal |
+| Cuentas | Quien prueba contraseñas por fuerza bruta | Límite de peticiones y respuesta de login uniforme |
+| Sesiones | Quien robe un token | Access token corto y refresh token rotado con detección de reutilización |
+| Datos de cada negocio | Otro negocio que usa la misma plataforma | Comprobación de propietario |
+| Reservas de cada cliente | Otro cliente que recorre ids | Comprobación de acceso, con 404 sobre lo ajeno |
+| Rol de administrador | Quien se registra pidiéndolo | El registro público no lo admite |
+| Disponibilidad del servicio | Ráfagas de peticiones desde una IP | Límite de peticiones por cupos |
+| Secretos | Quien lea el repositorio | Variables de entorno; el `.env` no se versiona |
+
+Queda fuera de este modelo un atacante con acceso al servidor o a sus variables de entorno.
+
+## Autenticación
+
+### Contraseñas
+
+Guardo solo el hash BCrypt. BCrypt es lento a propósito y añade una sal aleatoria a cada hash, así que dos usuarios con la misma contraseña tienen hashes distintos y probar candidatas contra una copia de la base sale caro. Uso el coste por defecto (10).
+
+El login responde lo mismo («Credenciales incorrectas») si el email no existe o si la contraseña está mal, y ejecuta BCrypt en los dos casos para que el tiempo de respuesta tampoco los distinga.
+
+### Access token (JWT)
+
+Es un JWT firmado con HS256, dura 15 minutos y lleva solo el id del usuario y su rol. El payload va codificado, no cifrado: cualquiera con el token puede leerlo, y por eso no incluyo datos sensibles.
+
+- La clave llega en `JWT_SECRET` y la API no arranca si tiene menos de 32 bytes.
+- Solo acepto HS256. Con una clave larga, la librería admitiría también HS384 y HS512, así que los quito de forma explícita. Los tokens sin firma se rechazan.
+- El servidor no guarda sesiones. Como el token viaja en la cabecera `Authorization` y no en una cookie, el navegador no lo envía por su cuenta y desactivo la protección CSRF.
+
+### Refresh token
+
+Son 256 bits aleatorios sin significado. Dura 7 días y sirve una sola vez.
+
+- En la base guardo su SHA-256. No necesito un hash lento porque un valor así no se puede adivinar, y sí necesito uno determinista para buscarlo.
+- Cada inicio de sesión abre una *familia*. Al renovar, revoco el token usado y entrego otro de la misma familia.
+- Si llega un token ya revocado, alguien tiene una copia: revoco la familia entera. Esa revocación se guarda aunque la petición termine en 401 (`noRollbackFor`).
+- Dos renovaciones simultáneas se ordenan bloqueando la fila del usuario (`FOR UPDATE`).
+- Al renovar, el rol se lee de la base, de modo que un cambio de rol se aplica en el siguiente access token.
+
+### Alternativas que descarté
+
+| Alternativa | Por qué no |
+|---|---|
+| Sesiones en el servidor con cookie | Permiten revocar al instante, pero obligan a consultar o compartir el estado en cada petición y a protegerse de CSRF. |
+| Access token opaco consultado en la base | Revocable, a cambio de una consulta en cada petición. Lo reservo para el refresh token, que se usa poco. |
+| JWT de larga duración sin refresh | Más simple, pero un token robado valdría días y no habría forma de cortarlo. |
+| RS256 | Tiene sentido cuando varios servicios verifican y solo uno firma. Aquí una sola API hace ambas cosas. |
+| Proveedor externo (Auth0, Keycloak) | Es lo que consideraría en un producto con más requisitos. En este proyecto quería implementar y entender el flujo. |
+
+## Autorización
+
+### Rol y propiedad
+
+El rol decide qué tipo de operaciones puede hacer alguien; la propiedad, sobre cuáles.
+
+| Operación | Quién |
+|---|---|
+| Registro, login, renovación y cierre de sesión; health check y Swagger | Cualquiera |
+| Consultar negocios, servicios, recursos, horarios y disponibilidad (`GET`) | Cualquiera |
+| Crear un negocio | `NEGOCIO`, `ADMIN` |
+| Gestionar un negocio y sus servicios, recursos y horarios; listar sus reservas | Su propietario, `ADMIN` |
+| Reservar | Cualquier usuario autenticado |
+| Ver, cancelar y reprogramar una reserva | Su cliente, el propietario del negocio, `ADMIN` |
+
+- **Cerrado por defecto:** enumero las rutas públicas una a una y cualquier ruta nueva exige, como mínimo, estar autenticado.
+- **El método importa:** una regla limitada a `GET` dejaba pasar `HEAD`, que Spring atiende con el mismo controlador. Por eso sobre las reservas de un negocio abro solo `POST` y exijo rol para todo lo demás.
+- **404 sobre lo ajeno:** un 403 confirmaría que ese id existe.
+- **La identidad sale del token:** el propietario y el cliente nunca se leen del cuerpo de la petición.
+
+### Aislamiento entre negocios
+
+Los datos comparten base y tablas. El aislamiento se apoya en tres capas:
+
+1. Las rutas cuelgan de `/negocios/{negocioId}` y las consultas buscan por `(id, negocioId)`.
+2. `AccesoANegocios` es el único sitio que decide quién gestiona un negocio.
+3. La base de datos impide, con claves foráneas compuestas, que una reserva mezcle datos de negocios distintos.
+
+Todo negocio tiene propietario y toda reserva tiene cliente (`NOT NULL`).
+
+### El primer administrador
+
+Se crea al arrancar desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`, solo si no existe ninguno. Si el email ya pertenece a una cuenta, no la asciendo: quien la registró no tiene por qué ser quien administra.
+
+## Límite de peticiones
+
+Uso un token bucket en memoria, por dirección IP y con tres cupos independientes:
+
+| Cupo | Por minuto | Qué protege |
+|---|---|---|
+| Login y registro | 10 | Que no se prueben contraseñas en masa |
+| Renovación de sesión | 30 | La base de datos: cada renovación bloquea y escribe |
+| Resto de la API | 120 | El uso abusivo en general |
+
+El health check queda fuera. Al superar un cupo respondo 429 con `Retry-After`. No leo `X-Forwarded-For`, porque cualquier cliente puede inventarlo.
+
+## Errores y exposición
+
+- Los errores siguen Problem Details (RFC 9457). Un fallo inesperado devuelve un 500 genérico, sin detalles internos.
+- De Actuator expongo solo `health` e `info`, sin detalles de salud.
+- En Docker Compose los puertos se publican solo en `127.0.0.1` y la API corre con un usuario sin privilegios.
+
+## Cómo lo verifico
+
+Las pruebas cubren, entre otras cosas, tokens manipulados, caducados, sin firma o con otro algoritmo; la reutilización de un refresh token y las renovaciones simultáneas; los permisos por rol; el aislamiento entre dos dueños y entre dos clientes, y los cupos del límite de peticiones.

@@ -157,6 +157,7 @@ El mismo comando corre en GitHub Actions en cada pull request y en cada push a `
 ## Decisiones técnicas
 
 - **Aislamiento por negocio desde la ruta:** servicios y recursos cuelgan de `/negocios/{negocioId}/...` y toda consulta busca por `(id, negocioId)`. Si pides un recurso con el negocio equivocado, responde 404 como si no existiera. Hay pruebas que lo verifican.
+- **Seguridad:** el modelo de amenazas, el porqué de JWT con refresh token rotado, las alternativas que descarté y la estrategia multi-tenant están en [docs/seguridad.md](docs/seguridad.md).
 - **Aislamiento por propietario:** el rol decide qué tipo de operaciones puede hacer alguien y la propiedad, sobre cuáles. La gestión de un negocio se comprueba en un solo componente (`AccesoANegocios`), y en las reservas el acceso se verifica antes que el estado, para que un 409 no delate una reserva ajena. Lo pruebo con dos dueños y dos clientes.
 - **Dueño y cliente obligatorios:** todo negocio tiene propietario y toda reserva tiene cliente (`NOT NULL`). La migración que lo impuso asigna los datos anteriores a una cuenta heredada, que solo se crea si hacen falta y no permite iniciar sesión; esos datos solo los puede gestionar un `ADMIN`.
 - **El esquema lo maneja Flyway, no Hibernate:** uso `ddl-auto=validate`, así Hibernate solo comprueba que las entidades coincidan con las migraciones.

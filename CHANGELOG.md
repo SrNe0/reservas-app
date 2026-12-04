@@ -72,5 +72,6 @@ Primera etapa: la base del proyecto.
 - Usuarios, JWT y roles; los campos `propietario_id` y `cliente_id` pasarán a ser obligatorios (Etapa 3).
 - Mensajes de error unificados con RFC 7807 (Etapa 3).
 
+[0.3.0]: https://github.com/SrNe0/reservas-app/releases/tag/v0.3.0
 [0.2.0]: https://github.com/SrNe0/reservas-app/releases/tag/v0.2.0
 [0.1.0]: https://github.com/SrNe0/reservas-app/releases/tag/v0.1.0

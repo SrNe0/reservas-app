@@ -127,6 +127,8 @@ Sin token válido la respuesta es 401 (con `WWW-Authenticate: Bearer`) y con un 
 
 El registro público no permite crear administradores. Para el primero defino `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el `.env`: se crea al arrancar si todavía no existe ninguno.
 
+Limito las peticiones por dirección IP: 10 por minuto entre login, registro y renovación de sesión (`LIMITE_CREDENCIALES_POR_MINUTO`) y 120 por minuto para el resto de la API (`LIMITE_GENERAL_POR_MINUTO`); el health check queda fuera. Al superar el límite la respuesta es 429 con la cabecera `Retry-After` en segundos.
+
 Los errores se devuelven en formato Problem Details (RFC 9457) con `Content-Type: application/problem+json`:
 
 ```json
@@ -162,6 +164,7 @@ El mismo comando corre en GitHub Actions en cada pull request y en cada push a `
 - **Cero dobles reservas:** una restricción de exclusión de PostgreSQL (`EXCLUDE USING gist` sobre el recurso y el rango `[inicio, fin)` de las reservas confirmadas) impide que dos reservas del mismo recurso se solapen, incluso si llegan a la vez o si el código tiene un fallo. Además bloqueo la fila del recurso al reservar para que las peticiones concurrentes hagan cola: solo con la restricción, una ráfaga sobre el mismo turno provocaba deadlocks que agotaban el pool de conexiones. Lo verifico con una prueba de 50 hilos sobre el mismo turno. Las mediciones, las alternativas y las limitaciones están en [docs/concurrencia.md](docs/concurrencia.md).
 - **JWT con HS256 y sin estado:** firmo los tokens con una clave simétrica que viene de una variable de entorno (la API no arranca si tiene menos de 32 bytes), porque una sola API firma y verifica; con varios servicios verificando usaría RS256. El precio de no guardar nada en el servidor es que un access token no se puede revocar antes de caducar, por eso dura poco.
 - **Refresh tokens opacos, hasheados y rotados:** son 256 bits aleatorios y en la base solo guardo su SHA-256 (con esa entropía no hace falta un hash lento, y necesito buscar por él). Bloqueo la fila del usuario al renovar para que dos peticiones simultáneas con el mismo token no obtengan dos sesiones; lo verifico con 10 hilos.
+- **Rate limiting con token bucket en memoria:** elegí token bucket porque tolera una ráfaga corta sin permitir un ritmo sostenido por encima del límite, algo que una ventana fija no garantiza en sus bordes. Tiene límites conocidos: los contadores son de cada instancia y se pierden al reiniciar, un ataque repartido entre muchas IP no lo frena, y detrás de un proxy habrá que configurar qué cabecera de IP es de fiar.
 - **Organización por funcionalidad:** el código está en paquetes `negocio/`, `servicio/` y `recurso/`, no separado por capas técnicas.
 - **DTO como `record`:** los objetos de entrada y salida son inmutables y las entidades JPA quedan fuera de la API.
 

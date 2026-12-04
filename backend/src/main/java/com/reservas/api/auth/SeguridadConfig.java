@@ -1,6 +1,10 @@
 package com.reservas.api.auth;
 
+import com.reservas.api.limite.LimitadorDePeticiones;
+import com.reservas.api.limite.LimiteDePeticionesFilter;
 import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -9,13 +13,23 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
+
+import java.time.Clock;
 
 @Configuration
 public class SeguridadConfig {
 
     @Bean
-    SecurityFilterChain cadenaDeFiltros(HttpSecurity http, JwtService jwt,
-                                        RespuestasDeSeguridad respuestas) throws Exception {
+    SecurityFilterChain cadenaDeFiltros(
+            HttpSecurity http, JwtService jwt, RespuestasDeSeguridad respuestas, Clock reloj,
+            @Value("${app.limite.credenciales-por-minuto}") int credencialesPorMinuto,
+            @Value("${app.limite.general-por-minuto}") int generalPorMinuto,
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolvedor) throws Exception {
+        var limite = new LimiteDePeticionesFilter(
+                new LimitadorDePeticiones(credencialesPorMinuto, reloj),
+                new LimitadorDePeticiones(generalPorMinuto, reloj),
+                resolvedor);
         return http
                 // Sin sesión en el servidor: cada petición trae su token
                 .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -50,6 +64,8 @@ public class SeguridadConfig {
                         .anyRequest().authenticated())
                 // No es un @Component a propósito: así Spring no lo registra además como filtro suelto
                 .addFilterBefore(new JwtAuthenticationFilter(jwt), UsernamePasswordAuthenticationFilter.class)
+                // Antes que el resto: una petición que excede el cupo no debe gastar más trabajo
+                .addFilterBefore(limite, JwtAuthenticationFilter.class)
                 .build();
     }
 

@@ -2,6 +2,34 @@
 
 Todos los cambios relevantes de este proyecto se documentan aquí. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [0.3.0] - 2026-12-04
+
+Tercera etapa: usuarios y seguridad.
+
+### Agregado
+- Registro (`POST /auth/registro`) con contraseñas guardadas con BCrypt.
+- Inicio de sesión con access token JWT (HS256, 15 minutos) y refresh token opaco de 7 días, rotado en cada uso y con revocación de toda la sesión si se reutiliza. Renovación y cierre de sesión en `/auth/refresh` y `/auth/logout`.
+- Roles `ADMIN`, `NEGOCIO` y `CLIENTE` con autorización por endpoint, cerrada por defecto. Primer administrador opcional desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
+- Aislamiento multi-tenant: cada negocio lo gestiona su propietario y cada reserva la ven y modifican su cliente, el propietario del negocio o un administrador. Lo ajeno responde 404.
+- Límite de peticiones por IP con token bucket y tres cupos independientes (login y registro, renovación de sesión y resto de la API), con 429 y `Retry-After`.
+- Errores en formato Problem Details (RFC 9457).
+- Documento `docs/seguridad.md` con el modelo de amenazas, las decisiones, las alternativas descartadas y las limitaciones conocidas.
+- Pruebas: de 93 a 273, entre ellas las de aislamiento entre dueños y entre clientes.
+
+### Cambios
+- Las operaciones de gestión y las reservas exigen ahora autenticación (`Authorization: Bearer`).
+- `JWT_SECRET` es obligatoria (mínimo 32 bytes). Variables nuevas en `.env.example`.
+- Migración `V6` (`refresh_token`) y `V7`: `propietario_id` y `cliente_id` pasan a ser obligatorios. Los datos anteriores se asignan a una cuenta heredada que no permite iniciar sesión.
+
+### Corregido
+- El registro respondía 500 con contraseñas de más de 72 bytes en UTF-8, y el login ignoraba lo que pasara de ese byte.
+
+### Pendiente para próximas versiones
+- Revocación inmediata de access tokens, purga y vida máxima de las sesiones, y rotación de `JWT_SECRET` sin cortes.
+- Límite de peticiones compartido entre instancias, por identidad y preparado para un proxy.
+- Confirmación del registro por correo para no revelar qué cuentas existen.
+- Recordatorios asíncronos y caché de disponibilidad (Etapa 4).
+
 ## [0.2.0] - 2026-11-03
 
 Segunda etapa: reservas, con cero dobles reservas bajo concurrencia.

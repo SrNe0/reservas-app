@@ -104,7 +104,7 @@ Para reservar envío el servicio, el recurso y el instante de inicio, que debe s
 
 Se puede cancelar o reprogramar una reserva hasta 2 horas antes de que empiece (con exactamente 2 horas todavía se permite); si falta menos, o ya estaba cancelada, responde 409. Reprogramar acepta otro recurso y aplica las mismas reglas que reservar sin contar la propia reserva como ocupada.
 
-Para registrarse envío email, contraseña (de 8 a 72 caracteres) y nombre; la cuenta es de CLIENTE salvo que pida `"tipoDeCuenta": "NEGOCIO"`, y no se puede elegir ADMIN. La contraseña se guarda con BCrypt (hash con sal) y no se devuelve nunca; el email se guarda en minúsculas y es único sin distinguir mayúsculas (409 si ya existe).
+Para registrarse envío email, contraseña (mínimo 8 caracteres y máximo 72 bytes en UTF-8) y nombre; la cuenta es de CLIENTE salvo que pida `"tipoDeCuenta": "NEGOCIO"`, y no se puede elegir ADMIN. La contraseña se guarda con BCrypt (hash con sal) y no se devuelve nunca; el email se guarda en minúsculas y es único sin distinguir mayúsculas (409 si ya existe).
 
 Para iniciar sesión envío email y contraseña a `POST /auth/login` y recibo `{"accessToken": "...", "tipo": "Bearer", "expiraEn": 900, "refreshToken": "..."}`. El access token es un JWT firmado con HS256 que dura 15 minutos (`JWT_EXPIRACION_MINUTOS`) y lleva el id del usuario y su rol. Se envía en la cabecera `Authorization: Bearer <token>`; en Swagger se pega con el botón «Authorize». Si el email no existe o la contraseña es incorrecta, la respuesta es la misma (401 «Credenciales incorrectas»), y en ambos casos se ejecuta BCrypt para que el tiempo de respuesta tampoco delate qué cuentas existen.
 

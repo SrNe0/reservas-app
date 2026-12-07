@@ -16,6 +16,21 @@ services:
       retries: 5
     restart: unless-stopped
 
+  redis:
+    image: redis:8-alpine
+    # Persistencia AOF para no perder los recordatorios programados si el contenedor se recrea
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
   # Servidor de correo falso para desarrollo: captura lo que envía la API y lo muestra en una web
   mailpit:
     image: axllent/mailpit:v1.27
@@ -33,11 +48,14 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       # Dentro de la red de Compose, la base se alcanza por el nombre del servicio (db)
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:?Falta POSTGRES_DB en .env}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?Falta POSTGRES_USER en .env}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
+      SPRING_DATA_REDIS_HOST: redis
       JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en .env}
       JWT_EXPIRACION_MINUTOS: ${JWT_EXPIRACION_MINUTOS:-15}
       REFRESH_EXPIRACION_DIAS: ${REFRESH_EXPIRACION_DIAS:-7}
@@ -58,3 +76,4 @@ services:
 
 volumes:
   pgdata:
+  redisdata:

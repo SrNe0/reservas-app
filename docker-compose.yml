@@ -36,6 +36,8 @@ services:
     image: axllent/mailpit:v1.27
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+      # SMTP: solo hace falta si la API corre fuera de Docker
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 10s
@@ -56,6 +58,8 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?Falta POSTGRES_USER en .env}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
       SPRING_DATA_REDIS_HOST: redis
+      SPRING_MAIL_HOST: mailpit
+      CORREO_REMITENTE: ${CORREO_REMITENTE:-no-responder@reservas.local}
       JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en .env}
       JWT_EXPIRACION_MINUTOS: ${JWT_EXPIRACION_MINUTOS:-15}
       REFRESH_EXPIRACION_DIAS: ${REFRESH_EXPIRACION_DIAS:-7}

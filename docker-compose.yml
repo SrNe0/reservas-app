@@ -16,6 +16,18 @@ services:
       retries: 5
     restart: unless-stopped
 
+  # Servidor de correo falso para desarrollo: captura lo que envía la API y lo muestra en una web
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
   api:
     build: ./backend
     depends_on:

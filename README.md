@@ -65,15 +65,19 @@ En Linux, macOS o Git Bash: `openssl rand -base64 48`.
 - API: http://localhost:8080
 - Health check: http://localhost:8080/actuator/health
 - PostgreSQL: `127.0.0.1:5432` (usuario y base definidos en `.env`)
+- Redis: `127.0.0.1:6379`
+- Mailpit, donde se ven los correos que envía la API en local: http://localhost:8025
+
+Redis se trata como una dependencia degradable: si se cae, la API sigue saludable y reservando.
 
 Para detener todo conservando los datos: `docker compose down`. Agregar `-v` borra también el volumen de PostgreSQL.
 
 ### Solo el backend, sin levantar la API en Docker
 
-Requisitos: JDK 21 y la base de datos en marcha. No hace falta instalar Maven porque el proyecto incluye el Maven Wrapper.
+Requisitos: JDK 21 y la base de datos y Redis en marcha. No hace falta instalar Maven porque el proyecto incluye el Maven Wrapper.
 
 ```
-docker compose up -d db
+docker compose up -d db redis mailpit
 cd backend
 SPRING_DATASOURCE_PASSWORD=<la de tu .env> JWT_SECRET=<la de tu .env> ./mvnw spring-boot:run
 ```
@@ -150,7 +154,7 @@ cd backend
 ./mvnw test
 ```
 
-Las pruebas necesitan Docker en marcha: Testcontainers levanta un PostgreSQL temporal y lo destruye al terminar.
+Las pruebas necesitan Docker en marcha: Testcontainers levanta un PostgreSQL y un Redis temporales y los destruye al terminar.
 
 El mismo comando corre en GitHub Actions en cada pull request y en cada push a `main` (`.github/workflows/ci.yml`).
 

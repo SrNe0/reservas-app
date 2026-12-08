@@ -68,7 +68,9 @@ En Linux, macOS o Git Bash: `openssl rand -base64 48`.
 - Redis: `127.0.0.1:6379`
 - Mailpit, donde se ven los correos que envía la API en local: http://localhost:8025
 
-Redis se trata como una dependencia degradable: si se cae, la API sigue saludable y reservando.
+Redis y el correo se tratan como dependencias degradables: si se caen, la API sigue saludable y reservando.
+
+El recordatorio de una reserva ya se puede componer y enviar, con la fecha y la hora en la zona del negocio; falta programar su envío. El remitente se cambia con `CORREO_REMITENTE` y el servidor SMTP, con las variables `SPRING_MAIL_*` (en Compose apunta a Mailpit).
 
 Para detener todo conservando los datos: `docker compose down`. Agregar `-v` borra también el volumen de PostgreSQL.
 
@@ -82,7 +84,7 @@ cd backend
 SPRING_DATASOURCE_PASSWORD=<la de tu .env> JWT_SECRET=<la de tu .env> ./mvnw spring-boot:run
 ```
 
-En Windows usa `.\mvnw.cmd` y define las variables antes (`$env:SPRING_DATASOURCE_PASSWORD="..."` y `$env:JWT_SECRET="..."` en PowerShell).
+Mailpit recibe el correo en `127.0.0.1:1025`. En Windows usa `.\mvnw.cmd` y define las variables antes (`$env:SPRING_DATASOURCE_PASSWORD="..."` y `$env:JWT_SECRET="..."` en PowerShell).
 
 ## API
 

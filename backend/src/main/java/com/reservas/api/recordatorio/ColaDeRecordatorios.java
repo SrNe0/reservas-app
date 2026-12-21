@@ -1,10 +1,13 @@
 package com.reservas.api.recordatorio;
 
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 /**
  * Cola de recordatorios en un sorted set de Redis: el miembro es el id de la reserva y el score, el
@@ -15,6 +18,16 @@ import java.time.Instant;
 public class ColaDeRecordatorios {
 
     static final String CLAVE = "recordatorios";
+
+    // Atómico en Redis: lee las tareas vencidas y corre su score antes de devolverlas
+    @SuppressWarnings("rawtypes")
+    private static final DefaultRedisScript<List> SCRIPT_TOMAR_VENCIDAS = new DefaultRedisScript<>("""
+            local vencidas = redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1], 'LIMIT', 0, ARGV[2])
+            for i = 1, #vencidas do
+                redis.call('ZADD', KEYS[1], ARGV[3], vencidas[i])
+            end
+            return vencidas
+            """, List.class);
 
     private final StringRedisTemplate redis;
     private final Clock reloj;
@@ -36,6 +49,32 @@ public class ColaDeRecordatorios {
             return;
         }
         redis.opsForZSet().add(CLAVE, reservaId.toString(), enviarEn.toEpochMilli());
+    }
+
+    /**
+     * Toma hasta {@code maximo} tareas vencidas (las más antiguas primero) y las arrienda moviendo su
+     * score a {@code ahora + arrendamiento}. El script Lua garantiza que dos trabajadores no puedan
+     * tomar la misma tarea a la vez.
+     */
+    public List<Long> tomarVencidas(Instant ahora, int maximo, Duration arrendamiento) {
+        if (maximo < 1) {
+            return List.of();
+        }
+        if (!arrendamiento.isPositive()) {
+            throw new IllegalArgumentException("El arrendamiento debe ser positivo");
+        }
+        List<?> resultado = redis.execute(
+                SCRIPT_TOMAR_VENCIDAS,
+                List.of(CLAVE),
+                String.valueOf(ahora.toEpochMilli()),
+                String.valueOf(maximo),
+                String.valueOf(ahora.plus(arrendamiento).toEpochMilli()));
+        if (resultado == null || resultado.isEmpty()) {
+            return List.of();
+        }
+        return resultado.stream()
+                .map(elemento -> Long.valueOf(elemento.toString()))
+                .toList();
     }
 
     public void quitar(Long reservaId) {

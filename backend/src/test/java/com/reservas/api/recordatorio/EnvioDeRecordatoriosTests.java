@@ -68,43 +68,61 @@ class EnvioDeRecordatoriosTests {
     @Test
     void enviaElCorreoAlCliente() throws Exception {
         String email = "cliente-" + UUID.randomUUID() + "@correo.test";
-        Reserva reserva = crearReserva(email, enDosDias());
+        Reserva reserva = crearReserva(email, dentroDe(20));
 
-        assertThat(envio.enviar(reserva.getId())).isTrue();
+        assertThat(envio.enviar(reserva.getId())).isEqualTo(ResultadoDeEnvio.ENVIADO);
 
         assertThat(mailpit("GET")).contains("\"total\":1", email, "Recordatorio: tu reserva en Barber");
+        assertThat(reservas.findById(reserva.getId()).orElseThrow().getRecordatorioEnviadoEn()).isNotNull();
+    }
+
+    @Test
+    void noEnviaDosVecesElMismoRecordatorio() throws Exception {
+        Reserva reserva = crearReserva("c-" + UUID.randomUUID() + "@correo.test", dentroDe(20));
+
+        assertThat(envio.enviar(reserva.getId())).isEqualTo(ResultadoDeEnvio.ENVIADO);
+        assertThat(envio.enviar(reserva.getId())).isEqualTo(ResultadoDeEnvio.NO_APLICA);
+
+        assertThat(mailpit("GET")).contains("\"total\":1");
+    }
+
+    @Test
+    void noAdelantaElAvisoSiTodaviaFaltaMasDeUnDia() throws Exception {
+        Reserva reserva = crearReserva("c-" + UUID.randomUUID() + "@correo.test", dentroDe(48));
+
+        assertThat(envio.enviar(reserva.getId())).isEqualTo(ResultadoDeEnvio.ANTICIPADO);
+        assertThat(mailpit("GET")).contains("\"total\":0");
     }
 
     @Test
     void noEnviaSiLaReservaEstaCancelada() throws Exception {
-        Reserva reserva = crearReserva("c-" + UUID.randomUUID() + "@correo.test", enDosDias());
+        Reserva reserva = crearReserva("c-" + UUID.randomUUID() + "@correo.test", dentroDe(20));
         reserva.cancelar();
         reservas.save(reserva);
 
-        assertThat(envio.enviar(reserva.getId())).isFalse();
+        assertThat(envio.enviar(reserva.getId())).isEqualTo(ResultadoDeEnvio.NO_APLICA);
         assertThat(mailpit("GET")).contains("\"total\":0");
     }
 
     @Test
     void noEnviaSiLaReservaYaEmpezo() throws Exception {
-        Reserva reserva = crearReserva("c-" + UUID.randomUUID() + "@correo.test",
-                Instant.now().minus(1, ChronoUnit.HOURS));
+        Reserva reserva = crearReserva("c-" + UUID.randomUUID() + "@correo.test", dentroDe(-1));
 
-        assertThat(envio.enviar(reserva.getId())).isFalse();
+        assertThat(envio.enviar(reserva.getId())).isEqualTo(ResultadoDeEnvio.NO_APLICA);
         assertThat(mailpit("GET")).contains("\"total\":0");
     }
 
     @Test
     void noEnviaSiElClienteNoTieneCorreoNiSiLaReservaNoExiste() throws Exception {
-        Reserva reserva = crearReserva("sin-correo-" + UUID.randomUUID(), enDosDias());
+        Reserva reserva = crearReserva("sin-correo-" + UUID.randomUUID(), dentroDe(20));
 
-        assertThat(envio.enviar(reserva.getId())).isFalse();
-        assertThat(envio.enviar(Long.MAX_VALUE)).isFalse();
+        assertThat(envio.enviar(reserva.getId())).isEqualTo(ResultadoDeEnvio.NO_APLICA);
+        assertThat(envio.enviar(Long.MAX_VALUE)).isEqualTo(ResultadoDeEnvio.NO_APLICA);
         assertThat(mailpit("GET")).contains("\"total\":0");
     }
 
-    private static Instant enDosDias() {
-        return Instant.now().plus(2, ChronoUnit.DAYS);
+    private static Instant dentroDe(long horas) {
+        return Instant.now().plus(horas, ChronoUnit.HOURS);
     }
 
     private Reserva crearReserva(String email, Instant inicio) {

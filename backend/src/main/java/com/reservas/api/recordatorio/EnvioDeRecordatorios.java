@@ -14,10 +14,15 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 
 // Sin @Transactional a propósito: no se retiene una conexión de la base mientras responde el SMTP
 @Service
 public class EnvioDeRecordatorios {
+
+    // El recordatorio sale esta antelación antes del inicio de la reserva
+    public static final Duration ANTELACION = Duration.ofHours(24);
 
     private final ReservaRepository reservas;
     private final NegocioRepository negocios;
@@ -41,25 +46,32 @@ public class EnvioDeRecordatorios {
     }
 
     /**
-     * Envía el recordatorio si todavía tiene sentido. Devuelve false si no hay nada que enviar;
-     * un fallo del servidor de correo se propaga como MailException para poder reintentar.
+     * Envía el recordatorio si todavía tiene sentido. Un fallo del servidor de correo se propaga como
+     * MailException para que la tarea se pueda reintentar.
      */
-    public boolean enviar(Long reservaId) {
+    public ResultadoDeEnvio enviar(Long reservaId) {
         Reserva reserva = reservas.findById(reservaId).orElse(null);
+        Instant ahora = reloj.instant();
         if (reserva == null || reserva.getEstado() != EstadoReserva.CONFIRMADA
-                || !reserva.getInicio().isAfter(reloj.instant())) {
-            return false;
+                || reserva.getRecordatorioEnviadoEn() != null || !reserva.getInicio().isAfter(ahora)) {
+            return ResultadoDeEnvio.NO_APLICA;
+        }
+        // La tarea puede venir de una hora anterior a una reprogramación: no se adelanta el aviso
+        if (ahora.isBefore(reserva.getInicio().minus(ANTELACION))) {
+            return ResultadoDeEnvio.ANTICIPADO;
         }
         Usuario cliente = usuarios.findById(reserva.getClienteId()).orElseThrow();
         // La cuenta heredada de la migración V7 no tiene una dirección de correo
         if (!cliente.getEmail().contains("@")) {
-            return false;
+            return ResultadoDeEnvio.NO_APLICA;
         }
         Negocio negocio = negocios.findById(reserva.getNegocioId()).orElseThrow();
         Servicio servicio = servicios.findById(reserva.getServicioId()).orElseThrow();
 
         correo.send(ComponedorDeRecordatorio.componer(remitente, cliente, negocio, servicio, reserva));
-        return true;
+        // Si la aplicación cae justo aquí, el aviso se repetirá: preferimos repetir a perderlo
+        reservas.marcarRecordatorioEnviado(reserva.getId(), reloj.instant());
+        return ResultadoDeEnvio.ENVIADO;
     }
 
 }

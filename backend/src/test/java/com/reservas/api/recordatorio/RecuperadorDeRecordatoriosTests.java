@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -27,7 +28,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
+// @Transactional: este contexto lo comparten otras pruebas (p. ej. las que cuentan usuarios) y no debe dejar filas
 @Import(TestcontainersConfiguration.class)
+@Transactional
 class RecuperadorDeRecordatoriosTests {
 
     @Autowired RecuperadorDeRecordatorios recuperador;

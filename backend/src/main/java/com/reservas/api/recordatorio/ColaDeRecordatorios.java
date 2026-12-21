@@ -77,6 +77,17 @@ public class ColaDeRecordatorios {
                 .toList();
     }
 
+    /**
+     * Para la recuperación: programa el aviso solo si la tarea no está en la cola (ZADD NX), de modo que
+     * no se pisen ni las tareas arrendadas ni las reprogramadas. A diferencia de {@link #programar}, no
+     * descarta una hora ya pasada: un aviso atrasado se envía pronto.
+     */
+    boolean reencolarSiFalta(Long reservaId, Instant inicio) {
+        Instant enviarEn = inicio.minus(EnvioDeRecordatorios.ANTELACION);
+        return Boolean.TRUE.equals(
+                redis.opsForZSet().addIfAbsent(CLAVE, reservaId.toString(), enviarEn.toEpochMilli()));
+    }
+
     public void quitar(Long reservaId) {
         redis.opsForZSet().remove(CLAVE, reservaId.toString());
     }

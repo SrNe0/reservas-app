@@ -40,6 +40,9 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
     @Query("SELECT r FROM Reserva r WHERE r.id = :id AND r.negocioId = :negocioId")
     Optional<Reserva> buscarBloqueando(Long id, Long negocioId);
 
+    // Reservas que aún esperan su recordatorio: confirmadas, sin enviar y que todavía no han empezado
+    List<Reserva> findByEstadoAndRecordatorioEnviadoEnIsNullAndInicioAfter(EstadoReserva estado, Instant desde);
+
     List<Reserva> findByNegocioIdOrderByInicio(Long negocioId);
 
     List<Reserva> findByNegocioIdAndRecursoIdOrderByInicio(Long negocioId, Long recursoId);

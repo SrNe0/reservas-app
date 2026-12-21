@@ -48,6 +48,9 @@ public class Reserva {
     @Column(nullable = false)
     private EstadoReserva estado;
 
+    @Column(name = "recordatorio_enviado_en")
+    private Instant recordatorioEnviadoEn;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "creado_en", nullable = false, insertable = false, updatable = false)
     private Instant creadoEn;
@@ -75,6 +78,8 @@ public class Reserva {
         this.recursoId = recursoId;
         this.inicio = inicio;
         this.fin = fin;
+        // Con otra fecha, el recordatorio anterior ya no sirve
+        this.recordatorioEnviadoEn = null;
     }
 
     public Long getId() {
@@ -111,6 +116,10 @@ public class Reserva {
 
     public EstadoReserva getEstado() {
         return estado;
+    }
+
+    public Instant getRecordatorioEnviadoEn() {
+        return recordatorioEnviadoEn;
     }
 
     public Instant getCreadoEn() {

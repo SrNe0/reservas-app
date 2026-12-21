@@ -10,6 +10,7 @@ import com.reservas.api.recurso.Recurso;
 import com.reservas.api.recurso.RecursoRepository;
 import com.reservas.api.servicio.Servicio;
 import com.reservas.api.servicio.ServicioRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -39,10 +40,12 @@ public class ReservaService {
     private final DisponibilidadService disponibilidad;
     private final AccesoANegocios acceso;
     private final Clock reloj;
+    private final ApplicationEventPublisher eventos;
 
     public ReservaService(ReservaRepository repositorio, NegocioRepository negocios,
                           RecursoRepository recursos, ServicioRepository servicios,
-                          DisponibilidadService disponibilidad, AccesoANegocios acceso, Clock reloj) {
+                          DisponibilidadService disponibilidad, AccesoANegocios acceso, Clock reloj,
+                          ApplicationEventPublisher eventos) {
         this.repositorio = repositorio;
         this.negocios = negocios;
         this.recursos = recursos;
@@ -50,6 +53,7 @@ public class ReservaService {
         this.disponibilidad = disponibilidad;
         this.acceso = acceso;
         this.reloj = reloj;
+        this.eventos = eventos;
     }
 
     @Transactional
@@ -73,7 +77,10 @@ public class ReservaService {
         Reserva reserva = new Reserva(negocioId, servicio.getId(), recurso.getId(),
                 datos.inicio(), fin, servicio.getPrecio(), quien.usuarioId());
         try {
-            return ReservaResponse.de(repositorio.save(reserva));
+            Reserva guardada = repositorio.save(reserva);
+            // Quien lo escucha espera al commit: si la transacción se deshace, el evento se descarta
+            eventos.publishEvent(new ReservaProgramada(guardada.getId(), guardada.getInicio()));
+            return ReservaResponse.de(guardada);
         } catch (DataIntegrityViolationException e) {
             if (!violaLaRestriccionDeSolape(e)) {
                 throw e;
@@ -103,6 +110,7 @@ public class ReservaService {
     public ReservaResponse cancelar(Long negocioId, Long id, DatosDelToken quien) {
         Reserva reserva = buscarReservaModificable(negocioId, id, quien);
         reserva.cancelar();
+        eventos.publishEvent(new ReservaCancelada(reserva.getId()));
         return ReservaResponse.de(reserva);
     }
 
@@ -131,6 +139,7 @@ public class ReservaService {
         try {
             // Forzar el UPDATE aquí para que cualquier violación de ex_reserva_recurso_solape ocurra dentro del try
             repositorio.flush();
+            eventos.publishEvent(new ReservaProgramada(reserva.getId(), reserva.getInicio()));
             return ReservaResponse.de(reserva);
         } catch (DataIntegrityViolationException e) {
             if (!violaLaRestriccionDeSolape(e)) {

@@ -72,6 +72,8 @@ Redis y el correo se tratan como dependencias degradables: si se caen, la API si
 
 Cada reserva recibe un recordatorio por correo 24 horas antes, con la fecha y la hora en la zona del negocio. Un trabajador lo envía desde una cola en Redis; el diseño y los casos de fallo están en [docs/recordatorios.md](docs/recordatorios.md). El remitente se cambia con `CORREO_REMITENTE` y el servidor SMTP, con las variables `SPRING_MAIL_*` (en Compose apunta a Mailpit).
 
+La consulta de turnos libres (`GET .../disponibilidad`) se cachea en Redis durante 2 minutos como máximo y se invalida al reservar, cancelar o reprogramar. Crear una reserva nunca consulta la caché: siempre calcula contra PostgreSQL. Si Redis falla, la consulta se sigue calculando.
+
 Para detener todo conservando los datos: `docker compose down`. Agregar `-v` borra también el volumen de PostgreSQL.
 
 ### Solo el backend, sin levantar la API en Docker

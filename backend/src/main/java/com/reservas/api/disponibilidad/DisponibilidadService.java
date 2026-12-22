@@ -11,7 +11,8 @@ import com.reservas.api.servicio.Servicio;
 import com.reservas.api.servicio.ServicioRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
@@ -37,20 +38,41 @@ public class DisponibilidadService {
     private final HorarioRepository horarios;
     private final ReservaRepository reservas;
     private final Clock reloj;
+    private final CacheDeDisponibilidad cache;
+    private final TransactionTemplate lectura;
 
     public DisponibilidadService(NegocioRepository negocios, RecursoRepository recursos,
                                  ServicioRepository servicios, HorarioRepository horarios,
-                                 ReservaRepository reservas, Clock reloj) {
+                                 ReservaRepository reservas, Clock reloj, CacheDeDisponibilidad cache,
+                                 PlatformTransactionManager transacciones) {
         this.negocios = negocios;
         this.recursos = recursos;
         this.servicios = servicios;
         this.horarios = horarios;
         this.reservas = reservas;
         this.reloj = reloj;
+        this.cache = cache;
+        // Programática y no @Transactional: un acierto de caché no debe abrir transacción ni tocar la base
+        this.lectura = new TransactionTemplate(transacciones);
+        this.lectura.setReadOnly(true);
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * Consulta informativa con caché (cache-aside): si la respuesta está en Redis se devuelve sin tocar la
+     * base; si no, se calcula, se guarda y se devuelve. Solo se guardan respuestas válidas, así que un
+     * negocio, recurso o servicio inexistente nunca se sirve desde la caché. Reservar usa {@link #turnos},
+     * que no pasa por aquí: la decisión de aceptar una reserva nunca se apoya en datos cacheados.
+     */
     public DisponibilidadResponse consultar(Long negocioId, Long recursoId, Long servicioId, LocalDate fecha) {
+        return cache.obtener(negocioId, recursoId, servicioId, fecha).orElseGet(() -> {
+            DisponibilidadResponse calculada = lectura.execute(
+                    estado -> calcular(negocioId, recursoId, servicioId, fecha));
+            cache.guardar(negocioId, recursoId, servicioId, fecha, calculada);
+            return calculada;
+        });
+    }
+
+    private DisponibilidadResponse calcular(Long negocioId, Long recursoId, Long servicioId, LocalDate fecha) {
         Negocio negocio = negocios.findById(negocioId).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe el negocio " + negocioId));
         Recurso recurso = recursos.findByIdAndNegocioId(recursoId, negocioId).orElseThrow(() ->

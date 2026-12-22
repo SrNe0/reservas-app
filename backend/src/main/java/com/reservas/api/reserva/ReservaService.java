@@ -80,6 +80,8 @@ public class ReservaService {
             Reserva guardada = repositorio.save(reserva);
             // Quien lo escucha espera al commit: si la transacción se deshace, el evento se descarta
             eventos.publishEvent(new ReservaProgramada(guardada.getId(), guardada.getInicio()));
+            eventos.publishEvent(new DisponibilidadCambiada(
+                    negocioId, guardada.getRecursoId(), fechaLocal(negocio, guardada.getInicio())));
             return ReservaResponse.de(guardada);
         } catch (DataIntegrityViolationException e) {
             if (!violaLaRestriccionDeSolape(e)) {
@@ -109,8 +111,12 @@ public class ReservaService {
     @Transactional
     public ReservaResponse cancelar(Long negocioId, Long id, DatosDelToken quien) {
         Reserva reserva = buscarReservaModificable(negocioId, id, quien);
+        Negocio negocio = negocios.findById(negocioId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe el negocio " + negocioId));
         reserva.cancelar();
         eventos.publishEvent(new ReservaCancelada(reserva.getId()));
+        eventos.publishEvent(new DisponibilidadCambiada(
+                negocioId, reserva.getRecursoId(), fechaLocal(negocio, reserva.getInicio())));
         return ReservaResponse.de(reserva);
     }
 
@@ -135,11 +141,19 @@ public class ReservaService {
         Instant nuevoFin = datos.inicio().plus(Duration.ofMinutes(servicio.getDuracionMin()));
         verificarTurno(negocio, recurso, servicio, new Tramo(datos.inicio(), nuevoFin), reserva.getId());
 
+        Long recursoAnteriorId = reserva.getRecursoId();
+        LocalDate fechaAnterior = fechaLocal(negocio, reserva.getInicio());
+        LocalDate fechaNueva = fechaLocal(negocio, datos.inicio());
+
         reserva.reprogramar(recurso.getId(), datos.inicio(), nuevoFin);
         try {
             // Forzar el UPDATE aquí para que cualquier violación de ex_reserva_recurso_solape ocurra dentro del try
             repositorio.flush();
             eventos.publishEvent(new ReservaProgramada(reserva.getId(), reserva.getInicio()));
+            eventos.publishEvent(new DisponibilidadCambiada(negocioId, recursoAnteriorId, fechaAnterior));
+            if (!recurso.getId().equals(recursoAnteriorId) || !fechaNueva.equals(fechaAnterior)) {
+                eventos.publishEvent(new DisponibilidadCambiada(negocioId, recurso.getId(), fechaNueva));
+            }
             return ReservaResponse.de(reserva);
         } catch (DataIntegrityViolationException e) {
             if (!violaLaRestriccionDeSolape(e)) {
@@ -191,7 +205,7 @@ public class ReservaService {
 
     private void verificarTurno(Negocio negocio, Recurso recurso, Servicio servicio, Tramo candidato,
                                 Long ignorarReservaId) {
-        LocalDate fecha = candidato.inicio().atZone(ZoneId.of(negocio.getZonaHoraria())).toLocalDate();
+        LocalDate fecha = fechaLocal(negocio, candidato.inicio());
         if (!disponibilidad.turnos(negocio, recurso, servicio, fecha, false).contains(candidato)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "El inicio no corresponde a un turno válido del horario de atención");
@@ -200,6 +214,10 @@ public class ReservaService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "El turno ya está ocupado por otra reserva");
         }
+    }
+
+    private LocalDate fechaLocal(Negocio negocio, Instant instante) {
+        return instante.atZone(ZoneId.of(negocio.getZonaHoraria())).toLocalDate();
     }
 
 }

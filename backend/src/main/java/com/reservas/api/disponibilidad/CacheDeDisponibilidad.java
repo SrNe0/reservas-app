@@ -68,6 +68,14 @@ public class CacheDeDisponibilidad {
         }
     }
 
+    /**
+     * Borra de Redis el hash completo de (negocio, recurso, fecha): con un único DEL se invalidan las
+     * respuestas cacheadas de todos los servicios de ese recurso y día.
+     */
+    public void invalidar(Long negocioId, Long recursoId, LocalDate fecha) {
+        redis.delete(clave(negocioId, recursoId, fecha));
+    }
+
     static String clave(Long negocioId, Long recursoId, LocalDate fecha) {
         return "disponibilidad:" + negocioId + ":" + recursoId + ":" + fecha;
     }

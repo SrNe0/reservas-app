@@ -12,7 +12,7 @@ Aquí explico qué protejo, de quién, cómo lo hago y qué alternativas descart
 | Datos de cada negocio | Otro negocio que usa la misma plataforma | Comprobación de propietario |
 | Reservas de cada cliente | Otro cliente que recorre ids | Comprobación de acceso, con 404 sobre lo ajeno |
 | Rol de administrador | Quien se registra pidiéndolo | El registro público no lo admite |
-| Disponibilidad del servicio | Ráfagas de peticiones desde una IP | Límite de peticiones por cupos |
+| Disponibilidad del servicio | Ráfagas de peticiones desde una IP | Límite de peticiones por cupos, compartido en Redis |
 | Secretos | Quien lea el repositorio | Variables de entorno; el `.env` no se versiona |
 
 Queda fuera de este modelo un atacante con acceso al servidor o a sus variables de entorno.
@@ -89,7 +89,9 @@ Se crea al arrancar desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`, solo si no existe ni
 
 ## Límite de peticiones
 
-Uso un token bucket en memoria, por dirección IP y con tres cupos independientes:
+Uso un token bucket cuyo estado vive en Redis, de modo que todas las instancias cuentan sobre los mismos contadores y no se pierden al reiniciar. Gastar una ficha es un único script Lua: Redis lo ejecuta entero sin atender nada más, así que dos instancias no pueden gastar la misma ficha entre leer y escribir. Cada cubo caduca al minuto sin uso, cuando ya estaría lleno.
+
+**Por IP**, con tres cupos independientes:
 
 | Cupo | Por minuto | Qué protege |
 |---|---|---|
@@ -97,7 +99,20 @@ Uso un token bucket en memoria, por dirección IP y con tres cupos independiente
 | Renovación de sesión | 30 | La base de datos: cada renovación bloquea y escribe |
 | Resto de la API | 120 | El uso abusivo en general |
 
+**Por identidad**, además del de IP, para quien reparte sus intentos entre muchas direcciones:
+
+| Cupo | Por minuto | Identidad |
+|---|---|---|
+| Login | 5 | El par (email, IP) |
+| Renovación | 10 | La sesión (la familia del refresh token) |
+
+La identidad del login es el par y no solo el email a propósito. Con un límite solo por email, cualquiera podría enviar intentos a nombre de otra persona, gastar su cupo y dejarla sin poder entrar: convertiría el límite en un arma contra la cuenta. Con el par, esos intentos solo gastan el cupo del atacante y la víctima sigue entrando desde su IP. El email se normaliza a minúsculas antes de contar y la clave en Redis es su huella SHA-256, para que los correos no queden en claro. La renovación se limita por sesión porque esa identidad solo la conoce quien tiene un token válido; un token desconocido no tiene sesión y lo frena el límite por IP. La comprobación va antes de BCrypt y de la base de datos, para que un intento rechazado no cueste trabajo.
+
 El health check queda fuera. Al superar un cupo respondo 429 con `Retry-After`. No leo `X-Forwarded-For`, porque cualquier cliente puede inventarlo.
+
+### Si Redis no responde
+
+Elegí degradar y no rechazar ni dejar pasar. Cuando Redis falla, cada instancia cuenta con un limitador en memoria con los mismos cupos: el límite sigue existiendo, pero vuelve a multiplicarse por el número de instancias y se pierde al reiniciar. La alternativa de dejar pasar sin límite permitiría anular la protección del login a quien consiga tumbar Redis; la de responder 503 haría que una caída de Redis dejara fuera a todo el mundo. Tras el primer fallo no insisto en Redis durante 10 segundos, porque con el timeout de 2 s cada petición esperaría ese tiempo antes de usar el respaldo. Pasada la pausa vuelvo a intentarlo y, si Redis ya responde, los contadores compartidos se reanudan; lo contado mientras tanto en memoria se descarta. Cada caída deja un aviso en el log.
 
 ## Errores y exposición
 
@@ -117,6 +132,7 @@ Las pruebas cubren, entre otras cosas, tokens manipulados, caducados, sin firma 
 
 - **La tabla `refresh_token` crece sin límite y una sesión activa no caduca nunca:** ni la rotación ni el cierre de sesión borran filas; solo rellenan `revocado_en`. Con el tiempo, la tabla y sus índices acumularán tokens caducados y revocados. Además, cada renovación concede otros 7 días desde el momento actual, así que un cliente activo puede mantener una misma familia viva indefinidamente. Para resolverlo añadiría una tarea periódica que borre por lotes las filas caducadas o revocadas hace más de unos días (conservando un margen para seguir detectando reutilizaciones recientes) y un tope absoluto por familia (por ejemplo, 30 días desde el login inicial). El precio es operar una tarea programada y pedir al usuario volver a iniciar sesión al cumplirse el tope.
 
-- **El límite de peticiones vive en memoria, cuenta por IP y no está listo para un proxy:** detrás de un balanceador con varias instancias pasan dos cosas a la vez: el límite efectivo se multiplica por el número de instancias (cada una tiene sus propios cubos, que además se pierden al reiniciar) y `request.getRemoteAddr()` devuelve la IP del balanceador, de modo que todos los clientes comparten un solo cupo y se bloquean entre sí. Incluso con una sola instancia, varios clientes tras el mismo NAT (por ejemplo, la wifi de un negocio) comparten el cupo de 10/min de login y 30/min de renovación. Para resolverlo movería los cubos a Redis (o al API Gateway), configuraría Spring para leer la IP real solo desde el proxy de confianza (`server.forward-headers-strategy`) y añadiría límites por identidad (por email en el login y por usuario o familia en la renovación). El precio es meter Redis en la ruta crítica de cada petición y mantener configuración específica por entorno de despliegue.
+- **El límite sigue sin estar listo para un proxy ni frena un ataque muy repartido:** `request.getRemoteAddr()` devuelve la IP del balanceador si hay uno delante, de modo que todos los clientes comparten un solo cupo y se bloquean entre sí; incluso sin proxy, varios clientes tras el mismo NAT (por ejemplo, la wifi de un negocio) comparten el cupo de 10/min de login y 30/min de renovación. Además, quien pruebe contraseñas contra un mismo correo desde muchas IP distintas solo se ve frenado por el límite de cada IP: el límite por (email, IP) no lo detiene, a cambio de que nadie pueda bloquear la cuenta de otra persona. Para resolverlo configuraría Spring para leer la IP real solo desde el proxy de confianza (`server.forward-headers-strategy`) y añadiría una señal global por correo que no bloquee, por ejemplo exigir un desafío (CAPTCHA) o avisar al dueño de la cuenta tras muchos fallos. El precio es configuración específica por entorno de despliegue y una pieza más en el flujo de login.
+- **Redis está en la ruta crítica de cada petición:** el límite compartido añade una ida y vuelta a Redis por petición. Con Redis caído el respaldo en memoria mantiene el servicio, pero con contadores por instancia. Los relojes de las instancias deben estar sincronizados: el instante que usa el script lo aporta cada instancia, y una con el reloj atrasado repondría fichas de menos y una adelantada de más.
 
 - **Rotar `JWT_SECRET` invalida de golpe todos los access tokens activos:** `JwtService` firma y verifica con una única clave simétrica cargada al arrancar, así que cambiarla por rutina o ante una sospecha de filtración fuerza un 401 a todos los tokens vivos hasta que los clientes renueven. Para rotar sin cortes añadiría el encabezado `kid` al JWT y aceptaría temporalmente dos claves en verificación (la nueva y la anterior durante 15 minutos) firmando solo con la nueva. El precio es gestionar dos secretos en configuración y retirar el antiguo tras la ventana de transición.

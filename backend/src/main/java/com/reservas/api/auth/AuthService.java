@@ -20,21 +20,25 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwt;
     private final RefreshTokenService refreshTokens;
+    private final LimitePorIdentidad limite;
     // Hash de una contraseña que nadie usa: sirve para gastar el mismo tiempo de BCrypt cuando el email no existe
     private final String hashFalso;
 
     public AuthService(UsuarioRepository usuarios, PasswordEncoder passwordEncoder, JwtService jwt,
-                       RefreshTokenService refreshTokens) {
+                       RefreshTokenService refreshTokens, LimitePorIdentidad limite) {
         this.usuarios = usuarios;
         this.passwordEncoder = passwordEncoder;
         this.jwt = jwt;
         this.refreshTokens = refreshTokens;
+        this.limite = limite;
         this.hashFalso = passwordEncoder.encode("contrasena-que-no-pertenece-a-nadie");
     }
 
     @Transactional
-    public LoginResponse login(LoginRequest datos) {
+    public LoginResponse login(LoginRequest datos, String origen) {
         String email = datos.email().toLowerCase(Locale.ROOT);
+        // Antes de BCrypt y de la base: un intento rechazado no debe costar trabajo
+        limite.alIniciarSesion(email, origen);
         Optional<Usuario> usuario = usuarios.findByEmailIgnoreCase(email);
 
         // Se ejecuta BCrypt siempre, exista o no el email: si no, la respuesta sería mucho más rápida
@@ -51,6 +55,8 @@ public class AuthService {
     // Mismo noRollbackFor que la rotación: esta transacción la envuelve y no debe deshacer la revocación
     @Transactional(noRollbackFor = ResponseStatusException.class)
     public LoginResponse renovar(RefreshRequest datos) {
+        // Un token desconocido no tiene sesión que limitar; lo frena el límite por IP
+        refreshTokens.familiaDe(datos.refreshToken()).ifPresent(limite::alRenovar);
         RefreshTokenService.Rotacion rotacion = refreshTokens.rotar(datos.refreshToken());
         // El rol sale de la base: si cambió desde el login, el nuevo access token ya lo refleja
         return respuesta(rotacion.usuario(), rotacion.refreshToken());

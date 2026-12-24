@@ -43,13 +43,13 @@ public class LimiteDePeticionesFilter extends OncePerRequestFilter {
     // Las peticiones sin dirección de origen comparten un cupo, en vez de quedar sin límite o fallar
     private static final String ORIGEN_DESCONOCIDO = "desconocido";
 
-    private final LimitadorDePeticiones credenciales;
-    private final LimitadorDePeticiones renovacion;
-    private final LimitadorDePeticiones general;
+    private final Limitador credenciales;
+    private final Limitador renovacion;
+    private final Limitador general;
     private final HandlerExceptionResolver errores;
 
-    public LimiteDePeticionesFilter(LimitadorDePeticiones credenciales, LimitadorDePeticiones renovacion,
-                                    LimitadorDePeticiones general, HandlerExceptionResolver errores) {
+    public LimiteDePeticionesFilter(Limitador credenciales, Limitador renovacion,
+                                    Limitador general, HandlerExceptionResolver errores) {
         this.credenciales = credenciales;
         this.renovacion = renovacion;
         this.general = general;
@@ -65,7 +65,7 @@ public class LimiteDePeticionesFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain cadena) throws ServletException, IOException {
-        LimitadorDePeticiones limitador = limitadorPara(request);
+        Limitador limitador = limitadorPara(request);
         String origen = Objects.requireNonNullElse(request.getRemoteAddr(), ORIGEN_DESCONOCIDO);
         Optional<Duration> espera = limitador.consumir(origen);
         if (espera.isEmpty()) {
@@ -78,7 +78,7 @@ public class LimiteDePeticionesFilter extends OncePerRequestFilter {
                 HttpStatus.TOO_MANY_REQUESTS, "Demasiadas peticiones. Vuelve a intentarlo en unos segundos."));
     }
 
-    private LimitadorDePeticiones limitadorPara(HttpServletRequest request) {
+    private Limitador limitadorPara(HttpServletRequest request) {
         if (CREDENCIALES.matches(request)) {
             return credenciales;
         }

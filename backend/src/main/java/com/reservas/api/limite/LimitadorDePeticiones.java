@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * para que la reposición sea exacta: un cubo lleno vale un minuto y cada petición cuesta
  * {@code minuto / porMinuto}.
  */
-public class LimitadorDePeticiones {
+public class LimitadorDePeticiones implements Limitador {
 
     private static final Duration VENTANA = Duration.ofMinutes(1);
 
@@ -37,7 +37,7 @@ public class LimitadorDePeticiones {
         this.ultimaLimpieza = new AtomicReference<>(reloj.instant());
     }
 
-    /** Gasta una ficha. Vacío si la petición pasa; si no, cuánto falta para que haya una disponible. */
+    @Override
     public Optional<Duration> consumir(String clave) {
         Instant ahora = reloj.instant();
         limpiarInactivos(ahora);

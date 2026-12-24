@@ -16,6 +16,10 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Query("select t.usuarioId from RefreshToken t where t.tokenHash = :hash")
     Optional<Long> buscarUsuarioIdPorHash(@Param("hash") String hash);
 
+    // También sin cargar la entidad, por la misma razón: se consulta antes de bloquear al usuario
+    @Query("select t.familia from RefreshToken t where t.tokenHash = :hash")
+    Optional<UUID> buscarFamiliaPorHash(@Param("hash") String hash);
+
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 
     @Modifying

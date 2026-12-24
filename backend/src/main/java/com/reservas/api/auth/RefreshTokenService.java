@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -69,6 +70,11 @@ public class RefreshTokenService {
         }
         actual.revocar(ahora);
         return new Rotacion(usuario, guardarNuevo(usuario.getId(), actual.getFamilia(), ahora));
+    }
+
+    /** La sesión (familia) a la que pertenece el token, si existe. No carga el token en la transacción. */
+    public Optional<UUID> familiaDe(String refreshToken) {
+        return tokens.buscarFamiliaPorHash(hashDe(refreshToken));
     }
 
     /** Cierra la sesión a la que pertenece el token. Un token desconocido no es un error. */

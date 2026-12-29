@@ -43,3 +43,5 @@ La entrega es **al menos una vez**. Prefiero un recordatorio repetido a uno perd
 - La recuperación recorre todas las reservas pendientes cada 10 minutos. Con muchas reservas habría que paginar o limitar la consulta por fecha.
 - Las cuentas sin correo válido (la cuenta heredada de la migración V7) se reencolan en cada ciclo y se descartan al procesarse.
 - Si la tarea de una reserva reprogramada se envía a la vez que se reprograma, el cliente podría recibir un aviso con la hora anterior.
+
+El razonamiento sobre escribir en PostgreSQL y en Redis sin una transacción común, que aplica igual aquí, está en [cache-disponibilidad.md](cache-disponibilidad.md#doble-escritura-postgresql-y-redis).

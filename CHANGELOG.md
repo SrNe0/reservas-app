@@ -2,6 +2,30 @@
 
 Todos los cambios relevantes de este proyecto se documentan aquí. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [0.4.0] - 2026-12-29
+
+Cuarta etapa: asincronía con Redis.
+
+### Agregado
+- Redis y Mailpit en Docker Compose y en las pruebas de integración (Testcontainers). Redis es una dependencia degradable: si se cae, la API sigue saludable y reservando.
+- Recordatorio por correo 24 horas antes de cada reserva, enviado fuera de la petición por un trabajador que lee una cola en Redis (sorted set con arrendamiento). Entrega al menos una vez, y una recuperación periódica que reconstruye la cola desde PostgreSQL si se pierde.
+- Caché de la consulta de disponibilidad en Redis (hash por negocio, recurso y fecha, TTL de 2 minutos) con invalidación al crear, cancelar o reprogramar una reserva. Reservar nunca se apoya en la caché.
+- Límite de peticiones compartido entre instancias: token bucket en Redis con un script Lua atómico, y respaldo en memoria con pausa si Redis no responde.
+- Límite por identidad: el login se limita por par (email, IP) y la renovación por sesión, además del cupo por IP, con 429 y `Retry-After`.
+- Documentos `docs/recordatorios.md` y `docs/cache-disponibilidad.md` con las decisiones, las garantías, las alternativas descartadas y las limitaciones conocidas.
+- Pruebas: de 273 a 338.
+
+### Cambios
+- Los cupos por IP pasan de la memoria de cada instancia a Redis. Variables nuevas en `.env.example`: `RECORDATORIOS_ACTIVOS`, `LIMITE_LOGIN_IDENTIDAD_POR_MINUTO` y `LIMITE_RENOVACION_IDENTIDAD_POR_MINUTO`.
+- Migración `V8` (`recordatorio_enviado_en` en `reserva`).
+
+### Pendiente para próximas versiones
+- La caché no se invalida al cambiar horarios, servicios o recursos; esos cambios solo se ven al caducar el TTL. Idea: versionar la clave por negocio.
+- Protección contra *cache stampede* y cierre de la carrera entre leer e invalidar.
+- Recordatorios: arrendamiento fijo de 5 minutos y recuperación que recorre todas las reservas pendientes.
+- Límite de peticiones detrás de un proxy (cabecera de IP de confianza) y ataques repartidos entre muchas IP.
+- Redis con `maxmemory` y políticas separadas para caché y cola.
+
 ## [0.3.0] - 2026-12-04
 
 Tercera etapa: usuarios y seguridad.

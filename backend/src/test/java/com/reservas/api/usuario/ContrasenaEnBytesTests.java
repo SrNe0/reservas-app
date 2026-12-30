@@ -87,12 +87,17 @@ class ContrasenaEnBytesTests {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(conCuenta).isEqualTo(sinCuenta);
+        // peticionId es distinto en cada petición y no depende de la cuenta
+        assertThat(sinPeticionId(conCuenta)).isEqualTo(sinPeticionId(sinCuenta));
     }
 
     private ResultActions registrar(String email, String password) throws Exception {
         return enviar("/auth/registro",
                 "{\"email\":\"" + email + "\",\"password\":\"" + password + "\",\"nombre\":\"Prueba\"}");
+    }
+
+    private static String sinPeticionId(String json) {
+        return json.replaceAll("\"peticionId\":\"[^\"]*\"", "");
     }
 
     private ResultActions login(String email, String password) throws Exception {

@@ -88,6 +88,12 @@ SPRING_DATASOURCE_PASSWORD=<la de tu .env> JWT_SECRET=<la de tu .env> ./mvnw spr
 
 Mailpit recibe el correo en `127.0.0.1:1025`. En Windows usa `.\mvnw.cmd` y define las variables antes (`$env:SPRING_DATASOURCE_PASSWORD="..."` y `$env:JWT_SECRET="..."` en PowerShell).
 
+### Logs y seguimiento de una petición
+
+Con `docker compose up` los logs salen en JSON, una línea por evento (formato `logstash`, con `LOGGING_STRUCTURED_FORMAT_CONSOLE`), para que se puedan filtrar por campo. Con `./mvnw spring-boot:run` siguen en texto legible.
+
+Cada petición lleva un identificador: la API lo devuelve en la cabecera `X-Request-Id`, aparece como `peticionId` en todas las líneas de log de esa petición y también en el cuerpo de cualquier error. Si envías tu propio `X-Request-Id` lo conservo, siempre que tenga hasta 64 caracteres entre letras, dígitos, punto, guion y guion bajo; si no cumple, genero uno nuevo. Así puedes reportar un fallo con su identificador y buscarlo con `docker compose logs api | grep <id>`.
+
 ## API
 
 La documentación interactiva está en Swagger UI: http://localhost:8080/swagger-ui/index.html
@@ -174,6 +180,7 @@ El mismo comando corre en GitHub Actions en cada pull request y en cada push a `
 - **JWT con HS256 y sin estado:** firmo los tokens con una clave simétrica que viene de una variable de entorno (la API no arranca si tiene menos de 32 bytes), porque una sola API firma y verifica; con varios servicios verificando usaría RS256. El precio de no guardar nada en el servidor es que un access token no se puede revocar antes de caducar, por eso dura poco.
 - **Refresh tokens opacos, hasheados y rotados:** son 256 bits aleatorios y en la base solo guardo su SHA-256 (con esa entropía no hace falta un hash lento, y necesito buscar por él). Bloqueo la fila del usuario al renovar para que dos peticiones simultáneas con el mismo token no obtengan dos sesiones; lo verifico con 10 hilos.
 - **Rate limiting con token bucket en Redis:** elegí token bucket porque tolera una ráfaga corta sin permitir un ritmo sostenido por encima del límite, algo que una ventana fija no garantiza en sus bordes, y lo llevé a Redis con un script Lua atómico para que las instancias compartan los contadores. El login se limita por (email, IP) y no solo por email, para que nadie pueda bloquear la cuenta de otra persona. Tiene límites conocidos: un ataque repartido entre muchas IP solo lo frena el cupo de cada una, quienes comparten una IP pública (la wifi de un local) comparten cupo, y detrás de un proxy habrá que configurar qué cabecera de IP es de fiar. Con Redis caído vuelve a contar por instancia.
+- **Identificador por petición en el MDC:** un filtro, el primero de la cadena, asigna un id a cada petición y lo deja en el MDC de Logback; así lo llevan todas las líneas de log y los errores, incluidos los 401 y 429 que salen de los filtros. Acepto el `X-Request-Id` del cliente solo con una lista corta de caracteres y 64 de largo, porque ese valor acaba en el log y uno con saltos de línea permitiría falsear entradas. Lo limpio al terminar porque los hilos del servidor se reutilizan.
 - **Organización por funcionalidad:** el código está en paquetes `negocio/`, `servicio/` y `recurso/`, no separado por capas técnicas.
 - **DTO como `record`:** los objetos de entrada y salida son inmutables y las entidades JPA quedan fuera de la API.
 

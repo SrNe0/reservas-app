@@ -58,6 +58,8 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?Falta POSTGRES_USER en .env}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
       SPRING_DATA_REDIS_HOST: redis
+      # Logs en JSON (una línea por evento, con peticionId); en local siguen en texto legible
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
       SPRING_MAIL_HOST: mailpit
       CORREO_REMITENTE: ${CORREO_REMITENTE:-no-responder@reservas.local}
       RECORDATORIOS_ACTIVOS: ${RECORDATORIOS_ACTIVOS:-true}

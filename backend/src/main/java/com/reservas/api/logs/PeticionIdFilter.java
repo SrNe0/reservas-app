@@ -12,6 +12,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * Da a cada petición un identificador que acompaña a todas sus líneas de log y vuelve en la respuesta,
@@ -27,10 +28,15 @@ public class PeticionIdFilter extends OncePerRequestFilter {
     public static final String CABECERA = "X-Request-Id";
     public static final String CLAVE_MDC = "peticionId";
 
+    // 64 caracteres: caben un UUID (36), un traceparent W3C (55) o un id con prefijo, sin hinchar los logs
+    static final int LONGITUD_MAXIMA = 64;
+    // Solo caracteres seguros: bloquea saltos de línea, espacios y caracteres de control (log injection)
+    private static final Pattern ID_VALIDO = Pattern.compile("[A-Za-z0-9._-]+");
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain cadena) throws ServletException, IOException {
-        String id = UUID.randomUUID().toString();
+        String id = idDeLaPeticion(request);
         MDC.put(CLAVE_MDC, id);
         response.setHeader(CABECERA, id);
         try {
@@ -39,6 +45,25 @@ public class PeticionIdFilter extends OncePerRequestFilter {
             // Los hilos del servidor se reutilizan: sin limpiar, la siguiente petición heredaría este id
             MDC.remove(CLAVE_MDC);
         }
+    }
+
+    /**
+     * Reutiliza el {@code X-Request-Id} entrante si cumple las reglas de formato y longitud; si falta
+     * o no es válido, genera un UUID nuevo sin rechazar la petición.
+     */
+    private String idDeLaPeticion(HttpServletRequest request) {
+        String recibido = request.getHeader(CABECERA);
+        if (esValido(recibido)) {
+            return recibido;
+        }
+        return UUID.randomUUID().toString();
+    }
+
+    private boolean esValido(String id) {
+        return id != null
+                && !id.isEmpty()
+                && id.length() <= LONGITUD_MAXIMA
+                && ID_VALIDO.matcher(id).matches();
     }
 
 }

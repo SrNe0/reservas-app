@@ -2,6 +2,8 @@ package com.reservas.api.logs;
 
 import com.reservas.api.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -45,6 +47,60 @@ class PeticionIdTests {
         mockMvc.perform(get("/negocios"));
 
         assertThat(MDC.get(PeticionIdFilter.CLAVE_MDC)).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "5f1c0d2e-9a7b-4c3e-8b21-0a6d4e9f1c77",
+            "cliente-42",
+            "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+    })
+    void unIdentificadorValidoDelClienteSeConserva(String enviado) throws Exception {
+        var respuesta = mockMvc.perform(get("/negocios").header(PeticionIdFilter.CABECERA, enviado))
+                .andReturn().getResponse();
+
+        assertThat(respuesta.getHeader(PeticionIdFilter.CABECERA)).isEqualTo(enviado);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "falso\nINFO usuario administrador autenticado",
+            "falso\r\nINFO otra linea",
+            "con espacios",
+            "comillas\"y{llaves}",
+            "ñandú-ünico"
+    })
+    void unIdentificadorConCaracteresPeligrososSeSustituye(String enviado) throws Exception {
+        var respuesta = mockMvc.perform(get("/negocios").header(PeticionIdFilter.CABECERA, enviado))
+                .andReturn().getResponse();
+
+        assertThat(respuesta.getStatus()).isEqualTo(200);
+        assertThat(respuesta.getHeader(PeticionIdFilter.CABECERA))
+                .isNotEqualTo(enviado)
+                .matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+    }
+
+    @Test
+    void unIdentificadorDeLaLongitudMaximaSeConservaYUnoMasLargoSeSustituye() throws Exception {
+        String justo = "a".repeat(PeticionIdFilter.LONGITUD_MAXIMA);
+        String largo = "a".repeat(PeticionIdFilter.LONGITUD_MAXIMA + 1);
+
+        var conservado = mockMvc.perform(get("/negocios").header(PeticionIdFilter.CABECERA, justo))
+                .andReturn().getResponse();
+        var sustituido = mockMvc.perform(get("/negocios").header(PeticionIdFilter.CABECERA, largo))
+                .andReturn().getResponse();
+
+        assertThat(conservado.getHeader(PeticionIdFilter.CABECERA)).isEqualTo(justo);
+        assertThat(sustituido.getHeader(PeticionIdFilter.CABECERA)).isNotEqualTo(largo).hasSize(36);
+    }
+
+    @Test
+    void unIdentificadorVacioSeSustituyeSinRechazarLaPeticion() throws Exception {
+        var respuesta = mockMvc.perform(get("/negocios").header(PeticionIdFilter.CABECERA, ""))
+                .andReturn().getResponse();
+
+        assertThat(respuesta.getStatus()).isEqualTo(200);
+        assertThat(respuesta.getHeader(PeticionIdFilter.CABECERA)).hasSize(36);
     }
 
 }

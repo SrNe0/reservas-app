@@ -88,8 +88,9 @@ class LoginControllerTests {
                 .andExpect(status().isUnauthorized())
                 .andReturn().getResponse().getContentAsString();
 
-        // Idénticas byte a byte: nada distingue "no existe" de "clave mala"
-        assertThat(emailInexistente).isEqualTo(contrasenaMala);
+        // Idénticas byte a byte: nada distingue "no existe" de "clave mala". Se excluye peticionId,
+        // que es distinto en cada petición y no depende de la cuenta
+        assertThat(sinPeticionId(emailInexistente)).isEqualTo(sinPeticionId(contrasenaMala));
     }
 
     @Test
@@ -104,6 +105,10 @@ class LoginControllerTests {
     void camposVaciosDevuelven400() throws Exception {
         login("", PASSWORD).andExpect(status().isBadRequest());
         login("ana@ejemplo.com", "   ").andExpect(status().isBadRequest());
+    }
+
+    private static String sinPeticionId(String json) {
+        return json.replaceAll("\"peticionId\":\"[^\"]*\"", "");
     }
 
     private org.springframework.test.web.servlet.ResultActions login(String email, String password) throws Exception {
